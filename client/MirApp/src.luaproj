@@ -1,0 +1,225 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <SchemaVersion>2.0</SchemaVersion>
+    <ProjectGuid>E439935D-B2A2-46AE-856D-2AA408428F33</ProjectGuid>
+    <!--$guid1$-->
+    <ProjectHome>.</ProjectHome>
+    <StartupFile>
+    </StartupFile>
+    <SearchPath>
+    </SearchPath>
+    <WorkingDirectory>.</WorkingDirectory>
+    <OutputPath>.</OutputPath>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+    <DebugSymbols>true</DebugSymbols>
+    <EnableUnmanagedDebugging>false</EnableUnmanagedDebugging>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+    <DebugSymbols>true</DebugSymbols>
+    <EnableUnmanagedDebugging>false</EnableUnmanagedDebugging>
+  </PropertyGroup>
+  <ItemGroup>
+    <Folder Include="src\" />
+    <Folder Include="src\actor\" />
+    <Folder Include="src\ai\" />
+    <Folder Include="src\app\" />
+    <Folder Include="src\app\models\" />
+    <Folder Include="src\app\views\" />
+    <Folder Include="src\cocos\" />
+    <Folder Include="src\cocos\3d\" />
+    <Folder Include="src\cocos\cocos2d\" />
+    <Folder Include="src\cocos\cocosbuilder\" />
+    <Folder Include="src\cocos\cocosdenshion\" />
+    <Folder Include="src\cocos\cocostudio\" />
+    <Folder Include="src\cocos\controller\" />
+    <Folder Include="src\cocos\extension\" />
+    <Folder Include="src\cocos\framework\" />
+    <Folder Include="src\cocos\framework\components\" />
+    <Folder Include="src\cocos\framework\extends\" />
+    <Folder Include="src\cocos\network\" />
+    <Folder Include="src\cocos\physics3d\" />
+    <Folder Include="src\cocos\spine\" />
+    <Folder Include="src\cocos\ui\" />
+    <Folder Include="src\conf\" />
+    <Folder Include="src\display\" />
+    <Folder Include="src\goods\" />
+    <Folder Include="src\manager\" />
+    <Folder Include="src\network\" />
+    <Folder Include="src\packages\" />
+    <Folder Include="src\packages\mvc\" />
+    <Folder Include="src\scene\" />
+    <Folder Include="src\script\" />
+    <Folder Include="src\skill\" />
+    <Folder Include="src\skill\Base\" />
+    <Folder Include="src\skill\warrior\" />
+    <Folder Include="src\test\" />
+    <Folder Include="src\tools\" />
+    <Folder Include="src\ui\" />
+    <Folder Include="src\ui\noworking\" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="src\actor\Account.lua" />
+    <Compile Include="src\actor\Actor.lua" />
+    <Compile Include="src\actor\Attribute.lua" />
+    <Compile Include="src\actor\Body.lua" />
+    <Compile Include="src\actor\GodMon.lua" />
+    <Compile Include="src\actor\Monster.lua" />
+    <Compile Include="src\actor\Player.lua" />
+    <Compile Include="src\ai\MonsterBaseAI.lua" />
+    <Compile Include="src\app\models\BugAnt.lua" />
+    <Compile Include="src\app\models\BugBase.lua" />
+    <Compile Include="src\app\models\BugSpider.lua" />
+    <Compile Include="src\app\MyApp.lua" />
+    <Compile Include="src\app\views\BugSprite.lua" />
+    <Compile Include="src\app\views\DeadBugSprite.lua" />
+    <Compile Include="src\app\views\GameView.lua" />
+    <Compile Include="src\app\views\MainScene.lua" />
+    <Compile Include="src\app\views\PlayScene.lua" />
+    <Compile Include="src\cocos\3d\3dConstants.lua" />
+    <Compile Include="src\cocos\cocos2d\bitExtend.lua" />
+    <Compile Include="src\cocos\cocos2d\Cocos2d.lua" />
+    <Compile Include="src\cocos\cocos2d\Cocos2dConstants.lua" />
+    <Compile Include="src\cocos\cocos2d\deprecated.lua" />
+    <Compile Include="src\cocos\cocos2d\DeprecatedCocos2dClass.lua" />
+    <Compile Include="src\cocos\cocos2d\DeprecatedCocos2dEnum.lua" />
+    <Compile Include="src\cocos\cocos2d\DeprecatedCocos2dFunc.lua" />
+    <Compile Include="src\cocos\cocos2d\DeprecatedOpenglEnum.lua" />
+    <Compile Include="src\cocos\cocos2d\DrawPrimitives.lua" />
+    <Compile Include="src\cocos\cocos2d\extern.lua" />
+    <Compile Include="src\cocos\cocos2d\functions.lua" />
+    <Compile Include="src\cocos\cocos2d\json.lua" />
+    <Compile Include="src\cocos\cocos2d\luaj.lua" />
+    <Compile Include="src\cocos\cocos2d\luaoc.lua" />
+    <Compile Include="src\cocos\cocos2d\Opengl.lua" />
+    <Compile Include="src\cocos\cocos2d\OpenglConstants.lua" />
+    <Compile Include="src\cocos\cocosbuilder\CCBReaderLoad.lua" />
+    <Compile Include="src\cocos\cocosbuilder\DeprecatedCocosBuilderClass.lua" />
+    <Compile Include="src\cocos\cocosdenshion\AudioEngine.lua" />
+    <Compile Include="src\cocos\cocosdenshion\DeprecatedCocosDenshionClass.lua" />
+    <Compile Include="src\cocos\cocosdenshion\DeprecatedCocosDenshionFunc.lua" />
+    <Compile Include="src\cocos\cocostudio\CocoStudio.lua" />
+    <Compile Include="src\cocos\cocostudio\DeprecatedCocoStudioClass.lua" />
+    <Compile Include="src\cocos\cocostudio\DeprecatedCocoStudioFunc.lua" />
+    <Compile Include="src\cocos\cocostudio\StudioConstants.lua" />
+    <Compile Include="src\cocos\controller\ControllerConstants.lua" />
+    <Compile Include="src\cocos\extension\DeprecatedExtensionClass.lua" />
+    <Compile Include="src\cocos\extension\DeprecatedExtensionEnum.lua" />
+    <Compile Include="src\cocos\extension\DeprecatedExtensionFunc.lua" />
+    <Compile Include="src\cocos\extension\ExtensionConstants.lua" />
+    <Compile Include="src\cocos\framework\audio.lua" />
+    <Compile Include="src\cocos\framework\components\event.lua" />
+    <Compile Include="src\cocos\framework\device.lua" />
+    <Compile Include="src\cocos\framework\display.lua" />
+    <Compile Include="src\cocos\framework\extends\LayerEx.lua" />
+    <Compile Include="src\cocos\framework\extends\MenuEx.lua" />
+    <Compile Include="src\cocos\framework\extends\NodeEx.lua" />
+    <Compile Include="src\cocos\framework\extends\SpriteEx.lua" />
+    <Compile Include="src\cocos\framework\extends\UICheckBox.lua" />
+    <Compile Include="src\cocos\framework\extends\UIEditBox.lua" />
+    <Compile Include="src\cocos\framework\extends\UIListView.lua" />
+    <Compile Include="src\cocos\framework\extends\UIPageView.lua" />
+    <Compile Include="src\cocos\framework\extends\UIScrollView.lua" />
+    <Compile Include="src\cocos\framework\extends\UISlider.lua" />
+    <Compile Include="src\cocos\framework\extends\UITextField.lua" />
+    <Compile Include="src\cocos\framework\extends\UIWidget.lua" />
+    <Compile Include="src\cocos\framework\init.lua" />
+    <Compile Include="src\cocos\framework\package_support.lua" />
+    <Compile Include="src\cocos\framework\transition.lua" />
+    <Compile Include="src\cocos\init.lua" />
+    <Compile Include="src\cocos\network\DeprecatedNetworkClass.lua" />
+    <Compile Include="src\cocos\network\DeprecatedNetworkEnum.lua" />
+    <Compile Include="src\cocos\network\DeprecatedNetworkFunc.lua" />
+    <Compile Include="src\cocos\network\NetworkConstants.lua" />
+    <Compile Include="src\cocos\physics3d\physics3d-constants.lua" />
+    <Compile Include="src\cocos\spine\SpineConstants.lua" />
+    <Compile Include="src\cocos\ui\DeprecatedUIEnum.lua" />
+    <Compile Include="src\cocos\ui\DeprecatedUIFunc.lua" />
+    <Compile Include="src\cocos\ui\experimentalUIConstants.lua" />
+    <Compile Include="src\cocos\ui\GuiConstants.lua" />
+    <Compile Include="src\config.lua" />
+    <Compile Include="src\conf\ActorConf.lua" />
+    <Compile Include="src\conf\EquipmentConf.lua" />
+    <Compile Include="src\display\ActionSprite.lua" />
+    <Compile Include="src\display\ActionSpriteForPlist.lua" />
+    <Compile Include="src\display\AsyncLoadFile.lua" />
+    <Compile Include="src\display\AsyncLoadMirFile.lua" />
+    <Compile Include="src\display\Engine.lua" />
+    <Compile Include="src\display\ResLoader.lua" />
+    <Compile Include="src\goods\Body.lua" />
+    <Compile Include="src\goods\Effect.lua" />
+    <Compile Include="src\goods\Equipment.lua" />
+    <Compile Include="src\goods\Item.lua" />
+    <Compile Include="src\goods\Weapon.lua" />
+    <Compile Include="src\main.lua" />
+    <Compile Include="src\manager\ActorManager.lua" />
+    <Compile Include="src\manager\EffectManager.lua" />
+    <Compile Include="src\manager\ItemManager.lua" />
+    <Compile Include="src\manager\MapManager.lua" />
+    <Compile Include="src\manager\ScriptManager.lua" />
+    <Compile Include="src\manager\SkillManager.lua" />
+    <Compile Include="src\network\Client.lua" />
+    <Compile Include="src\network\MessageStorage.lua" />
+    <Compile Include="src\packages\mvc\AppBase.lua" />
+    <Compile Include="src\packages\mvc\init.lua" />
+    <Compile Include="src\packages\mvc\ViewBase.lua" />
+    <Compile Include="src\save.lua" />
+    <Compile Include="src\scene\ChrSelScene.lua" />
+    <Compile Include="src\scene\ControlLayer.lua" />
+    <Compile Include="src\scene\LoadResScene.lua" />
+    <Compile Include="src\scene\LoginScene.lua" />
+    <Compile Include="src\scene\MainScene.lua" />
+    <Compile Include="src\scene\Map.lua" />
+    <Compile Include="src\scene\UILayer.lua" />
+    <Compile Include="src\script\AStarFindPath.lua" />
+    <Compile Include="src\script\AttackScript.lua" />
+    <Compile Include="src\script\AutoFightWithMonster.lua" />
+    <Compile Include="src\script\AutoFindPath.lua" />
+    <Compile Include="src\script\MoveScript.lua" />
+    <Compile Include="src\script\ScriptCache.lua" />
+    <Compile Include="src\skill\BaseSkill.lua" />
+    <Compile Include="src\skill\Base\BaseSpell.lua" />
+    <Compile Include="src\skill\Base\BuffSpell.lua" />
+    <Compile Include="src\skill\Base\FireWall.lua" />
+    <Compile Include="src\skill\Base\FireWallUnit.lua" />
+    <Compile Include="src\skill\Base\GodAtkSpell.lua" />
+    <Compile Include="src\skill\Base\HalfMoonSlash.lua" />
+    <Compile Include="src\skill\Base\RangeSpell.lua" />
+    <Compile Include="src\skill\Base\SlashSpell.lua" />
+    <Compile Include="src\skill\Base\ThrustFencing.lua" />
+    <Compile Include="src\skill\warrior\AttackFencing.lua" />
+    <Compile Include="src\skill\warrior\BaseSlash.lua" />
+    <Compile Include="src\skill\warrior\Buff.lua" />
+    <Compile Include="src\skill\warrior\DeBuff.lua" />
+    <Compile Include="src\skill\warrior\HalfMoonSlash.lua" />
+    <Compile Include="src\skill\warrior\Skill.lua" />
+    <Compile Include="src\skill\warrior\ThrustFencing.lua" />
+    <Compile Include="src\test\GameScene.lua" />
+    <Compile Include="src\test\test.lua" />
+    <Compile Include="src\tools\Clock.lua" />
+    <Compile Include="src\tools\FuncPack.lua" />
+    <Compile Include="src\tools\tools.lua" />
+    <Compile Include="src\ui\Bag.lua" />
+    <Compile Include="src\ui\BloodBar.lua" />
+    <Compile Include="src\ui\BottomStateUI.lua" />
+    <Compile Include="src\ui\ItemIntroduatory.lua" />
+    <Compile Include="src\ui\LuaExtend.lua" />
+    <Compile Include="src\ui\noworking\BaseUI.lua" />
+    <Compile Include="src\ui\noworking\chrSelUI.lua" />
+    <Compile Include="src\ui\noworking\LoginUI.lua" />
+    <Compile Include="src\ui\noworking\LuaExtend.lua" />
+    <Compile Include="src\ui\noworking\OperateUI.lua" />
+    <Compile Include="src\ui\noworking\SceneTest.lua" />
+    <Compile Include="src\ui\noworking\StateUI.lua" />
+    <Compile Include="src\ui\noworking\StatusUI.lua" />
+    <Compile Include="src\ui\StatueWindow.lua" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="src\display\ActionSprite.lua.bak" />
+    <Content Include="src\manager\MapManager.lua.bak" />
+    <Content Include="src\skill\Base\SlashSpell.lua.bak" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.Common.targets" />
+</Project>

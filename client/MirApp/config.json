@@ -1,0 +1,12 @@
+{
+    "init_cfg":{
+       "isLandscape": true,
+       "isWindowTop": false,
+       "name": "Mir2",
+       "width": 1024,
+       "height":768,
+       "entry": "src/main.lua",
+       "consolePort": 6050,
+       "uploadPort": 6060
+    }
+}
