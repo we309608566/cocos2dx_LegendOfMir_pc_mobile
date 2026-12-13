@@ -3,11 +3,17 @@ cc.FileUtils:getInstance():addSearchPath("src/")
 cc.FileUtils:getInstance():addSearchPath("res/")
 
 function output(str)
-	local file = io.open("D:/log.txt", "w");
-	file:write("----------------------------------------------");
-	file:write(os.date("%Y-%m-%d %X ", os.time()).."    msg:"..str.."   :"..debug.traceback());
-	file:write("----------------------------------------------\r\n\r\n");
-	file:close();
+    local logPath = cc.FileUtils:getInstance():getWritablePath() .. "mir2-error.log"
+    local ok, file = pcall(io.open, logPath, "a")
+    if not ok or not file then
+        return
+    end
+
+    file:write("----------------------------------------------\n")
+    file:write(os.date("%Y-%m-%d %X ", os.time()) .. " msg: " .. tostring(str) .. "\n")
+    file:write(debug.traceback() .. "\n")
+    file:write("----------------------------------------------\n\n")
+    file:close()
 end
 
 -- CC_USE_DEPRECATED_API = true
@@ -27,11 +33,6 @@ function __G__TRACKBACK__(msg)
 
 	output(msg);
 
-	local file = io.open("D:/test.txt", "a+");
-	file:write("----------------------------------");
-	file:write("LUA ERROR: "..msg.. "\r\n");
-	file:write("----------------------------------");
-	file:close();
 
     return msg;
 end
