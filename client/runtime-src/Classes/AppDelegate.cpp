@@ -5,6 +5,7 @@
 #include <cstring>
 #include "runtime/Runtime.h"
 #include "scripting/lua-bindings/manual/lua_module_register.h"
+#include "lua_cocos2dx_extratools.hpp"
 
 using namespace CocosDenshion;
 
@@ -53,6 +54,7 @@ bool AppDelegate::applicationDidFinishLaunching()
     ScriptEngineManager::getInstance()->setScriptEngine(engine);
     lua_State* L = engine->getLuaStack()->getLuaState();
     lua_module_register(L);
+    register_all_cocos2dx_extratools(L);
 
     register_all_packages();
 
