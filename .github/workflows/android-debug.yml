@@ -7,7 +7,6 @@ on:
     paths:
       - ".github/workflows/android-debug.yml"
       - "client/runtime-src/**"
-      - "!client/runtime-src/proj.android-studio/app/build.gradle"
       - "client/src/**"
       - "client/config.json"
       - ".gitmodules"
