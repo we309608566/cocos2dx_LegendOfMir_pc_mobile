@@ -83,6 +83,19 @@ jobs:
           print(f"version_code={code}")
           PY
 
+      - name: Build Cocos native library with pinned NDK r10c
+        working-directory: client/runtime-src/proj.android-studio/app/jni
+        run: |
+          mkdir -p ../libs
+          "$ANDROID_NDK_HOME/ndk-build" \
+            NDK_PROJECT_PATH=. \
+            APP_BUILD_SCRIPT=Android.mk \
+            NDK_APPLICATION_MK=Application.mk \
+            NDK_LIBS_OUT="$PWD/../libs" \
+            NDK_OUT="$RUNNER_TEMP/mir2-ndk-obj" \
+            APP_ABI=armeabi-v7a \
+            V=1
+
       - name: Build debug APK
         working-directory: client/runtime-src/proj.android-studio
         run: |
