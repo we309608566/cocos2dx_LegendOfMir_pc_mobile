@@ -3,6 +3,7 @@ APP_STL := gnustl_static
 APP_CPPFLAGS := -frtti -DCC_ENABLE_CHIPMUNK_INTEGRATION=1 -std=c++11 -fsigned-char
 APP_LDFLAGS := -latomic
 
+# Keep the legacy Cocos 3.10 build on a widely supported 32-bit ARM ABI.
 APP_ABI := armeabi-v7a
 
 
