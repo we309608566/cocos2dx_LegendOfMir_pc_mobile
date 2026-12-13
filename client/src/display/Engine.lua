@@ -14,12 +14,6 @@ engine.initLabel = function(name, size)
     return label
 end
 
--- Compatibility helper used by the existing launcher and UI scripts.
--- Use a platform system font so no bundled font asset is required.
-engine.initLabelEx = function(name, size)
-    size = size or ttfConfig.fontSize
-    return cc.Label:createWithSystemFont(tostring(name), "sans-serif", size)
-end
 
 function degrees2radians(angle)
     return angle * 0.01745329252
