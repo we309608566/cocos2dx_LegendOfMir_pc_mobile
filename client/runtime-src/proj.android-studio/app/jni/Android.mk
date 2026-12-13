@@ -29,10 +29,7 @@ LOCAL_SRC_FILES := \
 ../../../luaExtra/lua_cocos2dx_extratools.cpp \
 hellolua/main.cpp
 
-LOCAL_C_INCLUDES := \\
-$(LOCAL_PATH)/../../../Classes \\
-$(LOCAL_PATH)/../../../Classes/mir \\
-$(LOCAL_PATH)/../../../luaExtra
+LOCAL_C_INCLUDES := $(LOCAL_PATH)/../../../Classes $(LOCAL_PATH)/../../../Classes/mir $(LOCAL_PATH)/../../../luaExtra
 
 # _COCOS_HEADER_ANDROID_BEGIN
 # _COCOS_HEADER_ANDROID_END
