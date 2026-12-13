@@ -95,25 +95,16 @@ engine.createStroke = function(node, strokeWidth, color, opacity)
 end
 
 engine.initLabelEx = function(name, size)
-	local oldSize = ttfConfig.fontSize;
-	ttfConfig.fontSize = size or 20;
+    size = size or 20
 
-    local label = cc.Label:createWithTTF(ttfConfig, name)
-	label:setHorizontalAlignment(cc.TEXT_ALIGNMENT_LEFT);
-	label:setString(name);
-	label:setColor(cc.c3b(255, 255, 255));
-	label:enableOutline(cc.c3b(0, 0, 0), 1);
-	--label:enableShadow(cc.c3b(0, 0, 0), {x=1, y=-1}, 0);
-	--[[
-	local label = cc.Label:createWithSystemFont(name, "Arial",
-		ttfConfig.fontSize, {x=0,y=0}, cc.TEXT_ALIGNMENT_LEFT, cc.TEXT_ALIGNMENT_LEFT);
-	label:setString(name);
-	label:setHorizontalAlignment(cc.TEXT_ALIGNMENT_LEFT);]]
-	--label:enableOutline(cc.c3b(0, 0, 0), 1);
+    -- The repository does not contain fonts/song.ttf. Use Android's system font
+    -- instead of attempting to load a missing TTF asset at startup.
+    local label = cc.Label:createWithSystemFont(tostring(name), "sans-serif", size)
+    label:setHorizontalAlignment(cc.TEXT_ALIGNMENT_LEFT)
+    label:setColor(cc.c3b(255, 255, 255))
+    label:enableOutline(cc.c3b(0, 0, 0), 1)
 
-	ttfConfig.fontSize = oldSize;
-
-    return label;
+    return label
 end
 
 engine.initSpriteWithOffset = function(dir, file)
