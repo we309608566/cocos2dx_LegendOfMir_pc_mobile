@@ -20,6 +20,26 @@ android {
         assets.srcDir "assets"
     }
 
+// Package the checked-in Lua source and launcher configuration into the APK.
+// The original art/resource directory is optional in this repository snapshot.
+task copyMir2Assets(type: Copy) {
+    from('../../../src') {
+        into 'src'
+    }
+    from('../../../MirApp/config.json')
+    if (file('../../../res').exists()) {
+        from('../../../res') {
+            into 'res'
+        }
+    } else {
+        doFirst {
+            logger.warn("client/res is missing; login and in-game art assets will not be packaged.")
+        }
+    }
+    into 'assets'
+}
+preBuild.dependsOn copyMir2Assets
+
     signingConfigs {
 
        release {
