@@ -28,6 +28,12 @@ jobs:
           git -C client/cocos2d-x sparse-checkout set cocos external tools/simulator/libsimulator
           test "$(git -C client/cocos2d-x rev-parse HEAD)" = "67f4be538b96f9506c30e56e7e5266c0b34e9d26"
 
+      - name: Use Java 17 for Android SDK tools
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
