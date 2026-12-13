@@ -90,11 +90,20 @@ jobs:
           printf 'sdk.dir=%s\nndk.dir=%s\n' "$ANDROID_HOME" "$ANDROID_NDK_HOME" > local.properties
           ./gradlew --no-daemon assembleDebug
 
+      - name: Collect generated APK
+        run: |
+          mkdir -p "$RUNNER_TEMP/mir2-apk"
+          find client/runtime-src/proj.android-studio -type f -name '*.apk' -print
+          APK="$(find client/runtime-src/proj.android-studio -type f -path '*/build/outputs/apk/*' -name '*.apk' | head -n 1)"
+          test -n "$APK"
+          cp "$APK" "$RUNNER_TEMP/mir2-apk/Mir2-debug-${{ steps.version.outputs.version_name }}.apk"
+          ls -lh "$RUNNER_TEMP/mir2-apk"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Mir2-debug-${{ steps.version.outputs.version_name }}
-          path: client/runtime-src/proj.android-studio/app/build/outputs/apk/debug/*.apk
+          path: ${{ runner.temp }}/mir2-apk/*.apk
           if-no-files-found: error
 
       - name: Increment version for the next successful APK build
