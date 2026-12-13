@@ -97,8 +97,8 @@ end
 engine.initLabelEx = function(name, size)
     size = size or 20
 
-    -- The repository does not contain fonts/song.ttf. Use Android's system font
-    -- instead of attempting to load a missing TTF asset at startup.
+    -- fonts/song.ttf is not present in the repository resources.
+    -- Use the system font so the initial launcher can create labels on Android.
     local label = cc.Label:createWithSystemFont(tostring(name), "sans-serif", size)
     label:setHorizontalAlignment(cc.TEXT_ALIGNMENT_LEFT)
     label:setColor(cc.c3b(255, 255, 255))
