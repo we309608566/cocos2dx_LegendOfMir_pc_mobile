@@ -16,6 +16,7 @@ android {
         java.srcDir "src"
         res.srcDir "res"
         jniLibs.srcDir "libs"
+        jni.srcDirs = ["jni"]
         manifest.srcFile "AndroidManifest.xml"
         assets.srcDir "assets"
     }
