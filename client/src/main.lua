@@ -2,6 +2,7 @@
 cc.FileUtils:getInstance():addSearchPath("src/")
 cc.FileUtils:getInstance():addSearchPath("res/")
 
+-- Keep crash logs inside the app's writable sandbox on Android.
 function output(str)
     local logPath = cc.FileUtils:getInstance():getWritablePath() .. "mir2-error.log"
     local ok, file = pcall(io.open, logPath, "a")
