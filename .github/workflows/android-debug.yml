@@ -1,0 +1,62 @@
+name: Android debug APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - ".github/workflows/android-debug.yml"
+      - "client/runtime-src/**"
+      - "client/src/**"
+      - ".gitmodules"
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout source and pinned engine
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 5.1 build components
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-22" "build-tools;22.0.1"
+
+      - name: Install legacy NDK required by Cocos2d-x 3.10
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libncurses5 lib32stdc++6 lib32z1
+          curl --fail --location --retry 3 \
+            https://dl.google.com/android/ndk/android-ndk-r10c-linux-x86_64.bin \
+            --output "$RUNNER_TEMP/android-ndk-r10c.bin"
+          chmod +x "$RUNNER_TEMP/android-ndk-r10c.bin"
+          mkdir -p "$RUNNER_TEMP/ndk-install"
+          cd "$RUNNER_TEMP/ndk-install"
+          "$RUNNER_TEMP/android-ndk-r10c.bin" -y
+          echo "ANDROID_NDK_HOME=$RUNNER_TEMP/ndk-install/android-ndk-r10c" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/ndk-install/android-ndk-r10c" >> "$GITHUB_PATH"
+
+      - name: Use Java 8 for the original Gradle 2.4 project
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+
+      - name: Build debug APK
+        working-directory: client/runtime-src/proj.android-studio
+        run: |
+          chmod +x gradlew
+          printf 'sdk.dir=%s\nndk.dir=%s\n' "$ANDROID_HOME" "$ANDROID_NDK_HOME" > local.properties
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mir2-debug-0.0.1
+          path: client/runtime-src/proj.android-studio/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
