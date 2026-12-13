@@ -8,6 +8,7 @@ on:
       - "client/runtime-src/**"
       - "!client/runtime-src/proj.android-studio/app/build.gradle"
       - "client/src/**"
+      - "client/config.json"
       - ".gitmodules"
 
 permissions:
