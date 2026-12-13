@@ -27,6 +27,7 @@ jobs:
           git clone --filter=blob:none --depth 1 --branch cocos2d-x-3.10 --sparse https://github.com/cocos2d/cocos2d-x.git client/cocos2d-x
           git -C client/cocos2d-x sparse-checkout set cocos external tools/simulator/libsimulator
           test "$(git -C client/cocos2d-x rev-parse HEAD)" = "67f4be538b96f9506c30e56e7e5266c0b34e9d26"
+          echo "NDK_MODULE_PATH=$GITHUB_WORKSPACE/client/cocos2d-x:$GITHUB_WORKSPACE/client/cocos2d-x/cocos:$GITHUB_WORKSPACE/client/cocos2d-x/external:$GITHUB_WORKSPACE/client/cocos2d-x/cocos/scripting" >> "$GITHUB_ENV"
 
       - name: Use Java 17 for Android SDK tools
         uses: actions/setup-java@v4
