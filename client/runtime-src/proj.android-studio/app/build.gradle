@@ -16,7 +16,8 @@ android {
         java.srcDir "src"
         res.srcDir "res"
         jniLibs.srcDir "libs"
-        jni.srcDirs = ["jni"]
+        // Native sources are built explicitly with the pinned NDK r10c in CI.
+        jni.srcDirs = []
         manifest.srcFile "AndroidManifest.xml"
         assets.srcDir "assets"
     }
