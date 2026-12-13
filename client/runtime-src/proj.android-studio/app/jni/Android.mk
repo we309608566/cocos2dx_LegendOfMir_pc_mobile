@@ -6,6 +6,7 @@ LOCAL_MODULE := cocos2dlua_shared
 
 LOCAL_MODULE_FILENAME := libcocos2dlua
 
+# Keep Android's native module list aligned with the existing Win32 client sources.
 LOCAL_SRC_FILES := \
 ../../../Classes/AppDelegate.cpp \
 ../../../Classes/CursorTextField.cpp \
