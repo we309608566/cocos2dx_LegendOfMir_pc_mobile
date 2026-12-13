@@ -1,4 +1,4 @@
-#include "scripting/lua-bindings/auto/lua_cocos2dx_extratools.hpp"
+#include "lua_cocos2dx_extratools.hpp"
 #include "MyTextField.h"
 #include "CursorTextField.h"
 #include "MirFileLoader.h"
