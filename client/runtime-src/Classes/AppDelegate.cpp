@@ -3,7 +3,6 @@
 #include "audio/include/SimpleAudioEngine.h"
 #include "cocos2d.h"
 #include <cstring>
-#include "runtime/Runtime.h"
 #include "scripting/lua-bindings/manual/lua_module_register.h"
 #include "lua_cocos2dx_extratools.hpp"
 
@@ -19,11 +18,6 @@ AppDelegate::AppDelegate()
 AppDelegate::~AppDelegate()
 {
     SimpleAudioEngine::end();
-
-#if (COCOS2D_DEBUG > 0) && (CC_CODE_IDE_DEBUG_SUPPORT > 0)
-    // NOTE:Please don't remove this call if you want to debug with Cocos Code IDE
-    RuntimeEngine::getInstance()->end();
-#endif
 
 }
 
