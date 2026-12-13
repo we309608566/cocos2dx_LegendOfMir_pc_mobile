@@ -5,10 +5,13 @@ on:
   push:
     branches: [master]
     paths:
-      - ".github/workflows/android-debug.yml"
       - "client/runtime-src/**"
+      - "!client/runtime-src/proj.android-studio/app/build.gradle"
       - "client/src/**"
       - ".gitmodules"
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -47,6 +50,19 @@ jobs:
           distribution: temurin
           java-version: "8"
 
+      - name: Read current APK version
+        id: version
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import pathlib, re
+          p = pathlib.Path("client/runtime-src/proj.android-studio/app/build.gradle")
+          s = p.read_text()
+          name = re.search(r'versionName\\s+"([^"]+)"', s).group(1)
+          code = re.search(r'versionCode\\s+(\\d+)', s).group(1)
+          print(f"version_name={name}")
+          print(f"version_code={code}")
+          PY
+
       - name: Build debug APK
         working-directory: client/runtime-src/proj.android-studio
         run: |
@@ -57,6 +73,33 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Mir2-debug-0.0.1
+          name: Mir2-debug-${{ steps.version.outputs.version_name }}
           path: client/runtime-src/proj.android-studio/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Increment version for the next successful APK build
+        if: success()
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path("client/runtime-src/proj.android-studio/app/build.gradle")
+          s = p.read_text()
+          m = re.search(r'versionName\\s+"(\\d+)\\.(\\d+)\\.(\\d+)"', s)
+          if not m:
+              raise SystemExit("versionName must use MAJOR.MINOR.PATCH")
+          major, minor, patch = map(int, m.groups())
+          next_name = f"{major}.{minor}.{patch + 1}"
+          code_match = re.search(r'versionCode\\s+(\\d+)', s)
+          if not code_match:
+              raise SystemExit("versionCode not found")
+          next_code = int(code_match.group(1)) + 1
+          s = re.sub(r'versionName\\s+"[^"]+"', f'versionName "{next_name}"', s, count=1)
+          s = re.sub(r'versionCode\\s+\\d+', f'versionCode {next_code}', s, count=1)
+          p.write_text(s)
+          print(f"Next APK version: {next_name} (versionCode {next_code})")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add client/runtime-src/proj.android-studio/app/build.gradle
+          git commit -m "Prepare next Android APK version"
+          git push origin HEAD:master
