@@ -7,13 +7,18 @@ ttfConfig.fontFilePath = "fonts/song.ttf"--"fonts/W2.ttf"
 ttfConfig.fontSize = 20
 
 engine.initLabel = function(name, size)
-	size = size or 12;
+    size = size or 12
 
-	local label = cc.Label:create();
-	label:setString(name);
+    local label = cc.Label:create()
+    label:setString(name)
+    return label
+end
 
-
-    return label--engine.initLabelEx(name, size);
+-- Compatibility helper used by the existing launcher and UI scripts.
+-- Use a platform system font so no bundled font asset is required.
+engine.initLabelEx = function(name, size)
+    size = size or ttfConfig.fontSize
+    return cc.Label:createWithSystemFont(tostring(name), "sans-serif", size)
 end
 
 function degrees2radians(angle)
@@ -29,30 +34,30 @@ engine.createStroke = function(node, strokeWidth, color, opacity)
     local h = node:getContentSize().height + strokeWidth * 2
     local rt = cc.RenderTexture:create(w, h)
 
-    -- ��¼ԭʼλ��
+    -- 记录原始位置
 
     local originX, originY = node:getPosition()
-    -- ��¼ԭʼ��ɫRGB��Ϣ
+    -- 记录原始颜色RGB信息
 
     local originColorR = node:getColor().r
     local originColorG = node:getColor().g
     local originColorB = node:getColor().b
-    -- ��¼ԭʼ͸������Ϣ
+    -- 记录原始透明度信息
 
     local originOpacity = node:getOpacity()
-    -- ��¼ԭʼ�Ƿ���ʾ
+    -- 记录原始是否显示
 
     local originVisibility = node:isVisible()
-    -- ��¼ԭʼ���ģʽ
+    -- 记录原始混合模式
 
     local originBlend = node:getBlendFunc()
 
-    -- ������ɫ��͸���ȡ���ʾ
+    -- 设置颜色、透明度、显示
 
     node:setColor(color)
     node:setOpacity(opacity)
     node:setVisible(true)
-    -- �����µĻ��ģʽ
+    -- 设置新的混合模式
 
     local blendFuc = {}
     blendFuc.src = GL_SRC_ALPHA
@@ -61,7 +66,7 @@ engine.createStroke = function(node, strokeWidth, color, opacity)
 
     node:setBlendFunc(blendFuc)
 
-    -- ���￼�ǵ�ê���λ�ã����ê��պ������Ĵ���������ܻ���������
+    -- 这里考虑到锚点的位置，如果锚点刚好在中心处，代码可能会更好理解点
 
     local bottomLeftX = node:getContentSize().width * node:getAnchorPoint().x + strokeWidth
     local bottomLeftY = node:getContentSize().height * node:getAnchorPoint().y + strokeWidth
@@ -72,17 +77,17 @@ engine.createStroke = function(node, strokeWidth, color, opacity)
     local rtPosition = {x=originX - positionOffsetX, y=originY - positionOffsetY}
 
     rt:begin()
-    -- ����ֵ����Ϊ10����ͬ�Ĳ���ֵ��ߵľ�ϸ��Ҳ��ͬ
+    -- 步进值这里为10，不同的步进值描边的精细度也不同
 
     for i = 0, 360, 10 do
-        -- ���������ΪʲôҪ����ԭ���ĳ�ʼ��Ϣ
+        -- 这里解释了为什么要保存原来的初始信息
 
         node:setPosition({x=bottomLeftX + math.sin(degrees2radians(i)) * strokeWidth, y=bottomLeftY + math.cos(degrees2radians(i)) * strokeWidth})
         node:visit()
     end
     rt:endToLua()
 
-    -- �ָ�ԭ״
+    -- 恢复原状
 
     node:setPosition(originX, originY)
     node:setColor(cc.c3b(originColorR, originColorG, originColorB))
@@ -230,11 +235,11 @@ engine.initSpriteWithRect = function(imgPath, x, y, width, height)
     return et.SpriteX:create(imgPath,rect);
 end
 
---额外添加一个增加每一帧对应的偏移位置
+--棰濆娣诲姞涓€涓鍔犳瘡涓€甯у搴旂殑鍋忕Щ浣嶇疆
 engine.registFramesOffset = function(fileName)
     local fileIsExit = cc.FileUtils:getInstance():isFileExist(fileName)
     if fileIsExit == false then
-        TraceError("找不到该文件" .. fileName..debug.traceback())
+        TraceError("鎵句笉鍒拌鏂囦欢" .. fileName..debug.traceback())
         return nil;
     end
 
@@ -255,7 +260,7 @@ engine.getFramesInfoList = function(info, isReadOffset)
 
         table.insert(framesName, #framesName+1, frameName);
 
-        --增加帧偏移量
+        --澧炲姞甯у亸绉婚噺
         if isReadOffset == true then
             local frameOffsetFile = string.format(info.sz_path.."/Placements/%06d.txt", index)
             local offsetPoint = engine.registFramesOffset(frameOffsetFile);
@@ -289,12 +294,12 @@ engine.initAnimationFromNames = function(aniName, names, delay, isLoops, offsetT
             frame = engine.getDefaultSpriteFrame();
         end
 
-        --设置帧偏移量
+        --璁剧疆甯у亸绉婚噺
         if offsetTable ~= nil and offsetTable[key] ~= nil then
             local size = frame:getOriginalSize();
             frame:setOffset({x=offsetTable[key].x, y=offsetTable[key].y-size.height})
         else
-            TraceError(value.."设置偏移量失�?"..tostringex(offsetTable))
+            TraceError(value.."璁剧疆鍋忕Щ閲忓け锟�?"..tostringex(offsetTable))
         end
 
         animation.addSpriteFrame(animation,frame)
@@ -314,18 +319,18 @@ engine.loadAnimationResource = function(conf, name, isReadOffset, backFirstFrame
     local startOffset = conf[1].offset;
 
     if engine.aniCache[startOffset..name] ~= nil then
-        return 0;  --已存在动画缓�?
+        return 0;  --宸插瓨鍦ㄥ姩鐢荤紦锟�?
     end
 
     for index,info in pairs(conf) do
-        --生成动画信息
+        --鐢熸垚鍔ㄧ敾淇℃伅
         local framesName, framesOffset = engine.getFramesInfoList(info, isReadOffset);
 
-        --增加缓冲动画
+        --澧炲姞缂撳啿鍔ㄧ敾
         local aniname = name..info.offset.."_"..index;
         local animation = engine.initAnimationFromNames(aniname, framesName, info.delay, info.isLoops, framesOffset, backFirstFrame);
         if animation == nil then
-            TraceError(name.."的第"..index.."动画加载失败");
+            TraceError(name.."鐨勭"..index.."鍔ㄧ敾鍔犺浇澶辫触");
         end
     end
 
@@ -371,15 +376,15 @@ engine.readActionSpriteFromIndex = function(path)
         return nil;
     end
 
-    if engine.aniCache[path] == nil then   --该资源文件没有加载过
+    if engine.aniCache[path] == nil then   --璇ヨ祫婧愭枃浠舵病鏈夊姞杞借繃
         engine.loadAnimationResource(spriteConf, path, true, false)
     end
 
     return engine.readAniConfToSprite(spriteConf, path);
 end]]
 
---生成精灵的读取配置表
---参数 1.文件路径  2.开始偏移位  3.动画帧数  4.动画数量   5.空图片数�? 6.播放速度  7.是否循环
+--鐢熸垚绮剧伒鐨勮鍙栭厤缃〃
+--鍙傛暟 1.鏂囦欢璺緞  2.寮€濮嬪亸绉讳綅  3.鍔ㄧ敾甯ф暟  4.鍔ㄧ敾鏁伴噺   5.绌哄浘鐗囨暟锟�? 6.鎾斁閫熷害  7.鏄惁寰幆
 engine.figureSpriteConf = function(path, startOffset, framesPerAni, aniCount, interval, delay, isLoops)
     local confs = {};
     --(path, startOffset+0, 4, 8, 4, 0.2, -1)
@@ -399,12 +404,12 @@ engine.figureSpriteConf = function(path, startOffset, framesPerAni, aniCount, in
     return confs;
 end
 
---------------------------读取角色动画的函�?-------------------------
+--------------------------璇诲彇瑙掕壊鍔ㄧ敾鐨勫嚱锟�?-------------------------
 engine.readBodyMapSprite = function(path, startOffset)
     local spriteConf = nil;
 
 
-    if engine.aniCache[path..startOffset] == nil then   --该资源文件没有加载过
+    if engine.aniCache[path..startOffset] == nil then   --璇ヨ祫婧愭枃浠舵病鏈夊姞杞借繃
         spriteConf = engine.readBodyConf(path, startOffset);
 
         --engine.loadAnimationResource(spriteConf, path, true, false)
@@ -482,7 +487,7 @@ engine.readBodyConf = function(path, startOffset)
     return conf;
 end
 
---怪物动画
+--鎬墿鍔ㄧ敾
 engine.readMonsterSprite = function(spriteid)--path, startOffset)
 	if not spriteid or spriteid == 0 then
 		return;
@@ -494,7 +499,7 @@ engine.readMonsterSprite = function(spriteid)--path, startOffset)
 	local startOffset = conf.offset;
 	local spriteConf = nil;
 
-    if engine.aniCache[path..startOffset] == nil then   --该资源文件没有加载过
+    if engine.aniCache[path..startOffset] == nil then   --璇ヨ祫婧愭枃浠舵病鏈夊姞杞借繃
         spriteConf = engine.readMonsterConf(path, startOffset);
         --engine.loadAnimationResource(spriteConf, path, true, false)
         engine.aniCache[path..startOffset] = spriteConf;
@@ -593,12 +598,12 @@ engine.readSingleSpriteFromWzl = function(index, wzlname, wzxname, isIngoreOffse
 	return AsyncLoadMirFile:readSingleSprite(index, wzlname, wzxname, isIngoreOffset);
 end
 
---怪物动画配置
+--鎬墿鍔ㄧ敾閰嶇疆
 engine.readMonsterConf = function(path, startOffset)
     local conf = {}
 
 	--engine.figureSpriteConf = function(path, startOffset, framesPerAni, aniCount, interval, delay, isLoops)
-    --参数 1.文件路径  2.开始偏移位  3.动画帧数  4.动画数量   5.空图片数�? 6.播放速度  7.是否循环
+    --鍙傛暟 1.鏂囦欢璺緞  2.寮€濮嬪亸绉讳綅  3.鍔ㄧ敾甯ф暟  4.鍔ㄧ敾鏁伴噺   5.绌哄浘鐗囨暟锟�? 6.鎾斁閫熷害  7.鏄惁寰幆
     --stand  1
     local standArray = engine.figureSpriteConf(path, startOffset+0, 4, 8, 6, 0.2, -1);
     for k,v in pairs(standArray) do
@@ -632,7 +637,7 @@ engine.readMonsterConf = function(path, startOffset)
     return conf;
 end
 
---读取只有一个状态即8个动画的动画精灵,一般用于特�?
+--璇诲彇鍙湁涓€涓姸鎬佸嵆8涓姩鐢荤殑鍔ㄧ敾绮剧伒,涓€鑸敤浜庣壒锟�?
 engine.readSingleSprite = function(spriteid)
 	if not spriteid or spriteid == 0 then
 		return;
@@ -646,7 +651,7 @@ engine.readSingleSprite = function(spriteid)
 	local spriteConf = nil;
 	local index = conf.sz_title..conf.offset;
 
-	if engine.aniCache[index] == nil then   --该资源文件没有加载过
+	if engine.aniCache[index] == nil then   --璇ヨ祫婧愭枃浠舵病鏈夊姞杞借繃
 		spriteConf = engine.figureSpriteConf(title, offset, conf.framePerAni, conf.aniCount, conf.blankCount, conf.delay, conf.isLoop);
 
 		engine.aniCache[index] = spriteConf;
@@ -656,7 +661,7 @@ engine.readSingleSprite = function(spriteid)
 end
 
 --------------------------end--------------------------
---一些引擎函�?
+--涓€浜涘紩鎿庡嚱锟�?
 engine.listenerGroup = {};
 engine.dispachEvent = function(name, info)
     local eventDispatcher = cc.Director:getInstance():getEventDispatcher()
