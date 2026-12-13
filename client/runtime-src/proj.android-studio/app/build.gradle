@@ -26,7 +26,7 @@ task copyMir2Assets(type: Copy) {
     from('../../../src') {
         into 'src'
     }
-    from('../../../MirApp/config.json')
+    from('../../../config.json')
     if (file('../../../res').exists()) {
         from('../../../res') {
             into 'res'
