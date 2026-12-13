@@ -94,8 +94,13 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/mir2-apk"
           find client/runtime-src/proj.android-studio -type f -name '*.apk' -print
-          APK="$(find client/runtime-src/proj.android-studio -type f -path '*/build/outputs/apk/*' -name '*.apk' | head -n 1)"
+          APK="$(find client/runtime-src/proj.android-studio -type f -path '*/build/outputs/apk/*' -name 'Mir2-debug.apk' | head -n 1)"
           test -n "$APK"
+          echo "Validating APK: $APK"
+          unzip -Z1 "$APK" > "$RUNNER_TEMP/apk-entries.txt"
+          grep -qx 'assets/config.json' "$RUNNER_TEMP/apk-entries.txt"
+          grep -qx 'assets/src/main.lua' "$RUNNER_TEMP/apk-entries.txt"
+          grep -qx 'lib/armeabi-v7a/libcocos2dlua.so' "$RUNNER_TEMP/apk-entries.txt"
           cp "$APK" "$RUNNER_TEMP/mir2-apk/Mir2-debug-${{ steps.version.outputs.version_name }}.apk"
           ls -lh "$RUNNER_TEMP/mir2-apk"
 
