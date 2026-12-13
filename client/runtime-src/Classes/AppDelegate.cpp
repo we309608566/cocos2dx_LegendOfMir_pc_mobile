@@ -54,6 +54,7 @@ bool AppDelegate::applicationDidFinishLaunching()
     ScriptEngineManager::getInstance()->setScriptEngine(engine);
     lua_State* L = engine->getLuaStack()->getLuaState();
     lua_module_register(L);
+    // Expose the project's map, WIL/WZL, sprite, and input bindings to Lua.
     register_all_cocos2dx_extratools(L);
 
     register_all_packages();
