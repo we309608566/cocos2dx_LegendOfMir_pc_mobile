@@ -30,6 +30,14 @@ jobs:
           test "$(git -C client/cocos2d-x rev-parse HEAD)" = "67f4be538b96f9506c30e56e7e5266c0b34e9d26"
           echo "NDK_MODULE_PATH=$GITHUB_WORKSPACE/client/cocos2d-x:$GITHUB_WORKSPACE/client/cocos2d-x/cocos:$GITHUB_WORKSPACE/client/cocos2d-x/external:$GITHUB_WORKSPACE/client/cocos2d-x/cocos/scripting" >> "$GITHUB_ENV"
 
+      - name: Restore pinned Cocos2d-x 3.10 third-party dependencies
+        run: |
+          git clone --depth 1 --branch v3-deps-79 https://github.com/cocos2d/cocos2d-x-3rd-party-libs-bin.git "$RUNNER_TEMP/cocos2d-x-deps"
+          mkdir -p client/cocos2d-x/external
+          cp -a "$RUNNER_TEMP/cocos2d-x-deps/." client/cocos2d-x/external/
+          test -f client/cocos2d-x/external/lua/luajit/prebuilt/android/armeabi-v7a/libluajit.a
+          test -f client/cocos2d-x/external/lua/luajit/include/luajit.h
+
       - name: Use Java 17 for Android SDK tools
         uses: actions/setup-java@v4
         with:
