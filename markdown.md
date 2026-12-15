@@ -1,6 +1,6 @@
 # MIR2 客户端研究记录（阶段审计）
 
-> 更新时间：2026-12-15（第三轮审计）  
+> 更新时间：2026-12-15（第四轮审计）  
 > 仓库：`we309608566/cocos2dx_LegendOfMir_pc_mobile`  
 > 分支：`master`  
 > 本记录只记录已从当前仓库源码或 GitHub Actions 日志核实的内容；“发现问题”不代表已经修复。
@@ -244,3 +244,74 @@
 本轮已经从“架构目录清点”进入服务端核心源码审计，确认至少存在连接队列误弹出、消息不消费、监听线程停止不同步和 SQL 构造风险。以上均为静态源码结论，不是运行复现结果。
 
 下一步应优先修复消息消费语义与连接队列，再修复 ODServer 可停止线程和网络收发；数据库接口随后改为参数化 SQL。任何修复都要同时回归 PC 管理端和未来 Android 本机服务端。
+
+
+## 15. 第四轮复核：更正消息消费结论，并发现服务端收包缓冲区缺陷
+
+### 重要更正：Server:readMsg() 并非完全没有消费消息
+
+复核文件：
+- `server/Mir2Server/MirServerAPP/MirServer/code/Server.lua`
+- `server/Mir2Server/Mir2ServerProject/CocosCom/Classes/ODClient.cpp`
+- `server/Mir2Server/Mir2ServerProject/CocosCom/Classes/ODClient.h`
+
+上一轮将 `Server:readMsg()` 没有调用 `popMessage()` 判断为消息不消费，这个结论不准确，现予以更正：
+
+- 该版本的 `ODClient` 没有 `popMessage()` 方法。
+- `getNewMessage()` 会在返回当前消息后递增 `m_currMsgIndex`。
+- 因此 Lua 层每次读取后，C++ 游标会前进；不能据此断言同一消息会无限重复处理。
+- 但 `m_msgVec` 从未按已消费游标清理，消息字符串会持续留在 vector 中，形成长期运行的内存增长风险。
+- `readMsg()` 对无效消息采用递归调用，而不是继续当前循环；连续无效消息可能造成不必要的递归栈增长。应改为迭代消费并明确错误消息策略。
+
+### P-014：ODClient 收包缓冲区未保证 NUL 终止，且存在越界读取风险
+
+文件：`server/Mir2Server/Mir2ServerProject/CocosCom/Classes/ODClient.cpp`
+
+- `recvMsgContent()` 分配 `new char[m_recvMsgHeadLength]`，只按长度接收字节，没有额外分配终止符空间，也没有显式写入 `'\\0'`。
+- 随后 `m_msgVec.push_back(msgBuf)` 将 `char*` 隐式转换为 `std::string`，该构造方式依赖 NUL 终止。
+- 若网络消息长度内没有 NUL，字符串构造可能继续扫描分配区间之外的内存。
+- `recvMsgContent()` 只调用一次 `Recv()`，即使返回正数但小于 `m_recvMsgHeadLength`，也会把不完整消息放入队列并重置状态。
+- 消息长度来自网络头部，没有在分配前验证正数、最大长度和整数范围。
+- `recvMsgHead()` 对 `AsynRecv()` 返回 -2（超时/无数据）没有推进状态，这是可接受的重试意图；但必须和半包头的状态设计一起审计，不能把一次异步读取等同于完整头部。
+
+修复要求：使用带长度的缓冲区或 `std::string`，按精确长度循环读取；若协议约定 NUL 结尾，额外预留并写入终止符；校验长度上限；短读、EOF、超时、错误分别处理；已消费消息应定期压缩/清理 vector，并维护线程安全。
+
+状态：源码已定位，未修改。
+
+### P-015：服务端发送端没有检查消息头发送结果
+
+文件：`server/Mir2Server/Mir2ServerProject/CocosCom/Classes/ODClient.cpp`
+
+- `send()` 先发送 4 字节长度头，再发送消息体。
+- 两次 `ODSocket::Send()` 的返回值没有分别与预期长度比较；即使头部发送失败，仍继续发送 body。
+- `ODSocket::Send()` 遇到 send 返回 -1 或 0 会退出，但没有区分 EINTR、EAGAIN/非阻塞重试等情况。
+- 协议长度以本机 int 的内存字节直接复制，未明确固定宽度与字节序；客户端和服务端必须保持一致。
+
+修复要求：封装单一完整帧发送函数，头部/body 任一失败即停止并处理连接；固定 uint32 长度和明确网络字节序；为阻塞/非阻塞 socket 分别定义重试策略。
+
+状态：源码已定位，未修改。
+
+### P-016：ODClient 消息队列的锁保护不完整
+
+文件：`server/Mir2Server/Mir2ServerProject/CocosCom/Classes/ODClient.cpp/.h`
+
+- `recvMsgContent()` 向 `m_msgVec` push_back 时没有持有 `m_mutex`。
+- `hasNewMessage()` 读取 `m_msgVec.size()`、`getNewMessage()` 读取元素和递增游标时也没有持有锁。
+- 当前头文件虽定义 mutex，但异步接收路径的队列读写并未统一受保护。
+- 若网络接收线程与 Lua/主线程并行，vector 读写可能发生数据竞争和迭代器/引用失效。
+
+修复要求：明确队列由单线程拥有，或对 push/read/consume/compact 使用同一锁；避免把 vector 内部指针跨锁返回；推荐消息出队时返回拥有数据的 string/value。
+
+状态：源码已定位，未修改。
+
+## 16. 更新后的服务端网络优先级
+
+1. 先修复 ODClient 帧接收：固定长度头、最大长度、循环收满、消息体长度安全。
+2. 修复消息队列所有权、锁和已消费数据回收。
+3. 修复完整帧发送和失败处理。
+4. 修复 ODServer 监听线程可停止、可 join 和 client 队列同步。
+5. 修正 Server:start() 的额外 pop 行为，并通过并发时序测试确认不会丢弃新连接。
+6. 将 Lua readMsg 改为迭代处理，避免递归错误路径。
+7. 再回归 DBServer/SQLiter 与 PC 管理端调用路径。
+
+说明：本轮结论来自源码复核；没有执行服务端编译、网络压力测试或真机运行。上一轮关于“Lua readMsg 未 pop 导致同一消息无限循环”的结论已明确撤回，实际风险改为消息缓存不回收、递归处理和底层收包内存/并发问题。
