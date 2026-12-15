@@ -708,3 +708,12 @@
 - 进一步定位为默认编译器版本过旧，而不是 C++11 编译开关缺失。
 - 已在 Application.mk 增加 APP_TOOLCHAIN_VERSION := 4.8，选择 NDK r10c 自带 GCC 4.8。代码提交：731468af14c36d01b73eae14804ad0cab6c8fe73。
 - 本次配置修改尚未由后续 CI 验证；必须确认下一次日志确实使用 4.8 编译器。无 APK、无真机验证。
+
+
+## 25. Android 原生编译：Common.cpp 使用 Windows 专属 errno_t（2026-12-15）
+
+- 复现证据：NDK r10c / armeabi-v7a 原生编译进入 `client/runtime-src/Classes/mir/Common.cpp` 后，在 `errno_t err = uncompress(...)` 处报 `errno_t was not declared in this scope`。
+- 原因：`errno_t` 是特定 Windows CRT 环境中的类型，不是 Android/Linux C++ 标准类型；zlib `uncompress` 返回的是整数状态码。
+- 修复：将局部状态变量类型改为 `int`，保留对 `Z_OK` 的判断，不改变 zlib API 或解压逻辑。
+- 提交：`57ca6e3bc2f17463728738f66f7f0bd82f9ff725`。
+- 验收：后续 Android 原生编译必须确认该文件通过，并继续收集下一个首错；尚未验证完整构建。
