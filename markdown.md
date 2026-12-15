@@ -315,3 +315,64 @@
 7. 再回归 DBServer/SQLiter 与 PC 管理端调用路径。
 
 说明：本轮结论来自源码复核；没有执行服务端编译、网络压力测试或真机运行。上一轮关于“Lua readMsg 未 pop 导致同一消息无限循环”的结论已明确撤回，实际风险改为消息缓存不回收、递归处理和底层收包内存/并发问题。
+
+
+## 17. 第五轮审计：客户端/服务端协议链路与网络解析安全
+
+### P-017：网络消息解析使用 loadstring 执行输入内容（高危安全问题）
+
+文件：`server/Mir2Server/MirServerAPP/MirServer/code/tools/tools.lua`、`Server.lua`、`GCCenter/network/Client.lua`。
+
+- 服务端 `StringToTable(str)` 将字符串拼接为 `return .. str`，调用 `loadstring` 并执行返回函数。
+- `Server:readMsg()` 对收到的网络消息直接调用 `StringToTable(message)`。
+- 客户端 `Client.lua` 的 `stringToTable(data)` 也使用 `loadstring("return "..data)` 并执行。
+- 这不是安全的数据反序列化；若网络输入可被攻击者控制，可能造成服务端或客户端 Lua 环境中的代码执行。实际影响范围仍需结合沙箱、进程权限和部署方式验证。
+
+修复要求：网络协议改用 JSON 或严格定义的二进制格式；禁止网络数据进入 `loadstring/load/dofile`；对字段类型、长度、嵌套层数和值域做 schema 校验；解析失败安全断开连接。历史配置中的 Lua 表文本必须与网络消息解析分离。
+
+状态：源码已定位，未修改；未进行攻击验证。
+
+### P-018：客户端网络更新每秒只处理一条消息，收包状态还分步轮询
+
+文件：`server/Mir2Server/MirServerAPP/MirServer/code/GCCenter/network/Client.lua`、`server/Mir2Server/Mir2ServerProject/CocosCom/Classes/ODClient.cpp`。
+
+- `Client:startConnect()` 以 `scheduleScriptFunc(ClientUpdateData, 1, false)` 注册更新，周期为 1 秒。
+- 每次 `Client:updateData()` 只调用一次 `hasNewMessage()`，若有消息只取一条。
+- C++ `hasNewMessage()` 每次调用只推进一个状态：读取消息头或读取消息体。
+- 因此当前设计下，一条消息可能跨多个 1 秒轮询周期才能完成组装；处理队列也被限制为每次更新至多一条消息。
+
+修复要求：网络泵独立于 UI 秒级定时器；采用非阻塞增量收包状态机；每帧循环处理已完整消息并设置处理预算；覆盖短读、EINTR、EAGAIN、EOF、粘包和拆包测试。
+
+状态：源码已定位，未修改；尚未进行吞吐量实测。
+
+### P-019：未认证连接断开时关闭回调可能访问空账号状态
+
+文件：`GCCenter/GCCenter.lua`、`GCCenter/Login.lua`。
+
+- `GCCenter.closeClient(client)` 直接访问 `Login.accounts[aid].currActor`，未判断账号表是否存在。
+- `Login.accounts[aid]` 在成功登录并调用 `Login.getActors(aid)` 后才创建。
+- `Server:update()` 检测离线时会调用注册的 `closeFunc`，该回调指向 `GCCenter.closeClient`。
+- 因此在登录前断线存在 nil 索引风险。主动拒绝登录时的清理时序需要与被动断线分别测试。
+
+修复要求：先判断账号状态；区分未认证、已认证未选角、已进入世界三种状态；关闭回调必须幂等并逐层检查 actor/map。
+
+状态：源码已定位，未修改；未通过断线测试复现。
+
+### 协议注册关系初步核对
+
+- Login 注册 `LOGIN_CHECK`、`CREATE_ACTOR`。
+- GCCenter 注册 `ENTER_WORLD`。
+- Game 注册移动、对象更新、攻击、施法、物品、装备、角色数据、NPC 等事件。
+- Game 事件通过 `GCCenter.registActorEventFunc` 按账号查找当前角色后分发。
+- 地图加载完成后依次执行 `initServer()`、`initDB()`、注册 GCCenter 回调、加载 Login/Game 模块，最后设置初始化完成标志。
+- 客户端消息回调由不同 UI/场景模块注册；完整的客户端消息 ID 与服务端响应映射尚未全部核完。
+
+### 当前优先级调整
+
+1. 替换 loadstring 网络解析，先消除网络输入执行代码的风险。
+2. 修复客户端收包状态机与秒级单条消息处理限制。
+3. 修复未认证连接断开时的空账号访问。
+4. 完成 LOGIN_CHECK → CREATE_ACTOR → ENTER_WORLD → ACTOR_MOVE 的双向消息映射。
+5. 再进行登录、选角、进图、移动的端到端验证。
+
+说明：本轮只做源码审计，没有修改业务代码、没有运行服务端、没有进行攻击验证，也没有构建 APK。
