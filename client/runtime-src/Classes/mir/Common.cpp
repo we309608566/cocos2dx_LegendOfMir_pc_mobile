@@ -57,15 +57,15 @@ int	Common::skipBytes(int bit, int width)
 
 char* Common::unzipEx(char* source, int len)
 {
-	uLongf uDestBufferLen = 1024000;//´Ë´¦³¤¶ÈĞèÒª×ã¹»´óÒÔÈİÄÉ½âÑ¹ËõºóÊı¾İ
+	uLongf uDestBufferLen = 1024000;//æ­¤å¤„é•¿åº¦éœ€è¦è¶³å¤Ÿå¤§ä»¥å®¹çº³è§£å‹ç¼©åæ•°æ®
 	char* uDestBuffer = (char*)::calloc((uInt)uDestBufferLen, 1);
-	//½âÑ¹ËõbufferÖĞµÄÊı¾İ
+	//è§£å‹ç¼©bufferä¸­çš„æ•°æ®
 	char uSorceBuffer[segment_size * 4] = { 0 };
-	errno_t err = uncompress((Bytef*)uDestBuffer, (uLongf*)&uDestBufferLen, (Bytef*)uSorceBuffer, (uLongf)len);
+	int err = uncompress((Bytef*)uDestBuffer, (uLongf*)&uDestBufferLen, (Bytef*)uSorceBuffer, (uLongf)len);
 
 	if (err != Z_OK)
 	{
-		log("½âÑ¹ËõÊ§°Ü£º%d",err);
+		log("è§£å‹ç¼©å¤±è´¥ï¼š%d",err);
 		return NULL;
 	}
 
@@ -163,7 +163,7 @@ MirImageInfo::~MirImageInfo()
 		delete[] data;
 }
 
-/** ´øÈ«²¿²ÎÊıµÄ¹¹Ôìº¯Êı */
+/** å¸¦å…¨éƒ¨å‚æ•°çš„æ„é€ å‡½æ•° */
 MirImageInfo::MirImageInfo(short width, short height, short offsetX,
 		short offsetY, int dataStart, int dataSize) {
 	this->width = width;
@@ -185,67 +185,67 @@ byte* MirImageInfo::getData()
 	return data;
 }
 
-/** »ñÈ¡Í¼Æ¬¿í¶È */
+/** è·å–å›¾ç‰‡å®½åº¦ */
 short MirImageInfo::getWidth() {
 	return width;
 }
 
-/** ÉèÖÃÍ¼Æ¬¸ß¶È */
+/** è®¾ç½®å›¾ç‰‡é«˜åº¦ */
 void MirImageInfo::setWidth(short width) {
 	this->width = width;
 }
 
-/** »ñÈ¡Í¼Æ¬¸ß¶È */
+/** è·å–å›¾ç‰‡é«˜åº¦ */
 short MirImageInfo::getHeight() {
 	return height;
 }
 
-/** ÉèÖÃÍ¼Æ¬¸ß¶È */
+/** è®¾ç½®å›¾ç‰‡é«˜åº¦ */
 void MirImageInfo::setHeight(short height) {
 	this->height = height;
 }
 
-/** »ñÈ¡Í¼Æ¬ºáÏßÆ«ÒÆÁ¿ */
+/** è·å–å›¾ç‰‡æ¨ªçº¿åç§»é‡ */
 short MirImageInfo::getOffsetX() {
 	return offsetX;
 }
 
-/** ÉèÖÃÍ¼Æ¬ºáÏòÆ«ÒÆÁ¿ */
+/** è®¾ç½®å›¾ç‰‡æ¨ªå‘åç§»é‡ */
 void MirImageInfo::setOffsetX(short offsetX) {
 	this->offsetX = offsetX;
 }
 
-/** »ñÈ¡Í¼Æ¬×İÏòÆ«ÒÆÁ¿ */
+/** è·å–å›¾ç‰‡çºµå‘åç§»é‡ */
 short MirImageInfo::getOffsetY() {
 	return offsetY;
 }
 
-/** ÉèÖÃÍ¼Æ¬×İÏòÆ«ÒÆÁ¿ */
+/** è®¾ç½®å›¾ç‰‡çºµå‘åç§»é‡ */
 void MirImageInfo::setOffsetY(short offsetY) {
 	this->offsetY = offsetY;
 }
 
-/** »ñÈ¡Í¼Æ¬Êı¾İÆğÊ¼Î»ÖÃ */
+/** è·å–å›¾ç‰‡æ•°æ®èµ·å§‹ä½ç½® */
 int MirImageInfo::getDataStart() {
 	return this->dataStart;
 }
 
-/** ÉèÖÃÍ¼Æ¬Êı¾İÆğÊ¼Î»ÖÃ */
+/** è®¾ç½®å›¾ç‰‡æ•°æ®èµ·å§‹ä½ç½® */
 void MirImageInfo::setDataStart(int dataStart) {
 	this->dataStart = dataStart;
 }
 
-/** »ñÈ¡Í¼Æ¬Êı¾İ´óĞ¡ */
+/** è·å–å›¾ç‰‡æ•°æ®å¤§å° */
 int MirImageInfo::getDataSize() {
 	return this->dataSize;
 }
 
-/** ÉèÖÃÍ¼Æ¬Êı¾İ´óĞ¡ */
+/** è®¾ç½®å›¾ç‰‡æ•°æ®å¤§å° */
 void MirImageInfo::setDataSize(int dataSize) {
 	this->dataSize = dataSize;
 }
 
-/** »ñÈ¡Í¼Æ¬ÔÚ¿âÖĞµÄË÷Òı */
+/** è·å–å›¾ç‰‡åœ¨åº“ä¸­çš„ç´¢å¼• */
 short MirImageInfo::getIndex() {
 	return this->index;
 }
