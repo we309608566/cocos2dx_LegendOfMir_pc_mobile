@@ -1,5 +1,9 @@
 APP_STL := gnustl_static
 
+# Cocos2d-x 3.10 uses C++11 override/final; GCC 4.6 in NDK r10c
+# does not implement these keywords. Select the bundled GCC 4.8 toolchain.
+APP_TOOLCHAIN_VERSION := 4.8
+
 APP_CPPFLAGS := -frtti -DCC_ENABLE_CHIPMUNK_INTEGRATION=1 -std=c++11 -fsigned-char
 APP_LDFLAGS := -latomic
 
