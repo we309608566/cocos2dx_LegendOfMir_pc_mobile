@@ -332,9 +332,9 @@
 
 状态：源码已定位，未修改；未进行攻击验证。
 
-### P-018：客户端网络更新每秒只处理一条消息，收包状态还分步轮询
+### P-018：服务端 Lua 网络封装每秒只处理一条消息，收包状态还分步轮询（范围更正）
 
-文件：`server/Mir2Server/MirServerAPP/MirServer/code/GCCenter/network/Client.lua`、`server/Mir2Server/Mir2ServerProject/CocosCom/Classes/ODClient.cpp`。
+文件：`server/Mir2Server/MirServerAPP/MirServer/code/GCCenter/network/Client.lua`、`server/Mir2Server/Mir2ServerProject/CocosCom/Classes/ODClient.cpp`。注意：这是服务端工程的 Lua 网络客户端封装，不是 Android 客户端 `client/src/network/Client.lua`。Android 客户端连接成功后使用间隔为 0 的数据更新调度，并在 `updateData()` 中循环处理消息。
 
 - `Client:startConnect()` 以 `scheduleScriptFunc(ClientUpdateData, 1, false)` 注册更新，周期为 1 秒。
 - 每次 `Client:updateData()` 只调用一次 `hasNewMessage()`，若有消息只取一条。
@@ -437,3 +437,82 @@
 5. 覆盖登录前断线、登录成功后断线、选角前断线、进图后断线，以及未认证发送移动/攻击/物品事件的回归测试。
 
 说明：本轮只完成静态源码复核与研究记录更新，没有修改业务源码、没有运行服务端、没有做网络攻击测试或 APK 构建。
+
+
+## 19. 第七轮审计：客户端网络实现与服务端分离核对
+
+### P-018 范围更正：秒级轮询属于服务端 Lua 网络封装，不属于 Android 客户端
+
+重新核对文件路径后确认：
+- `server/Mir2Server/MirServerAPP/MirServer/code/GCCenter/network/Client.lua` 在连接阶段使用 1 秒调度；该模块位于服务端工程。
+- Android 客户端实际入口是 `client/src/network/Client.lua`。它在连接阶段使用 1 秒调度；连接成功后 `connectSuccess()` 使用间隔为 0 的调度器运行 `updateData()`。
+- Android 客户端 `updateData()` 使用 while 循环处理消息，调用 `getNewMessage()`、解析消息并在成功处理后调用 `popMessage()`。
+- 因此上一节 P-018 中“客户端网络更新每秒只处理一条消息”的表述不适用于 Android 客户端，已明确修正适用范围。服务端工程中的 1 秒更新周期和每次单条消息处理仍需单独修复。
+
+### P-023：Android 客户端接收线程释放消息缓冲区时使用错误的 delete 形式
+
+文件：`client/runtime-src/Classes/ODClient.cpp`。
+
+源码证据：
+- `listenBackFunc()` 使用 `new char[msgLen]` 分配消息缓冲区。
+- 接收后将缓冲区内容加入 `m_msgVec`。
+- 随后使用 `delete msgBuf` 释放数组。
+- 数组分配必须对应 `delete[]`；当前释放方式属于未定义行为，可能导致堆损坏或运行不稳定。
+
+修复要求：改用 `std::vector<char>` 或 `std::string` 管理接收缓冲区；如保留数组分配，必须使用 `delete[]`；同时在分配前校验消息长度并正确处理接收失败。
+
+状态：源码已定位，未修改；未通过 ASan/运行测试确认实际触发后果。
+
+### P-024：Android 客户端消息队列生产/消费锁不一致
+
+文件：`client/runtime-src/Classes/ODClient.cpp`。
+
+源码证据：
+- 接收线程向 `m_msgVec` push_back 时使用 `m_mutex`。
+- `hasNewMessage()` 读取 vector size 时没有持锁。
+- `getNewMessage()` 读取 vector 元素时没有持锁。
+- Lua 消费成功后调用 `popMessage()`，该函数 erase vector 首元素时也没有持锁。
+- 因此接收线程 push 与主线程 size/read/erase 可能并发访问同一个 vector，存在数据竞争和容器状态损坏风险。
+
+修复要求：统一消息队列同步策略；建议在锁内完成消息出队并返回独立拥有的 std::string，不要把 vector 内部 c_str 指针跨越锁生命周期传递。定义清晰的队列上限和背压策略。
+
+状态：源码已定位，未修改；未通过线程检测器或压力测试复现。
+
+### P-025：Android 客户端接收线程 detached，关闭连接时没有 join
+
+文件：`client/runtime-src/Classes/ODClient.cpp`。
+
+源码证据：
+- `ODClient::listen()` 创建 std::thread 后调用 `detach()`。
+- `ODClient::clean()` 关闭 socket 后将 `m_clientSocket` 置空，但不等待接收线程退出。
+- `ODClient::close()` 关闭并删除 socket，也没有 join 接收线程。
+- Lua `Client:close()` 在清理后调用 native client 的 release；对象可能在接收线程仍运行时析构。
+- 接收线程函数持有 this 并访问成员变量和消息队列。
+
+风险：关闭和释放与接收线程并发时可能访问已关闭/释放的 socket 或已经析构的 ODClient 对象，形成 use-after-free / data race 风险。
+
+修复要求：改为可停止、可 join 的接收线程；先设置停止标志并 shutdown socket 唤醒阻塞 recv，再 join，最后清理 socket、队列和对象。禁止 detached worker 持有裸 this 跨越对象生命周期。
+
+状态：源码已定位，未修改；尚未做反复连接/断线压力测试。
+
+### Android 客户端网络层当前确认的实际链路
+
+1. `LoginScene` 点击进入后创建连接请求，连接成功回调发送 `LOGIN_CHECK`。
+2. `client/src/network/Client.lua` 连接成功后启动消息更新循环。
+3. `updateData()` 循环调用 native `hasNewMessage()`，取消息、解析、调用注册回调，成功后 `popMessage()`。
+4. 登录成功后 `LoginScene:enterActorScene()` 初始化 Account 并切换到 `ChrSelScene`。
+5. 角色创建由 `CREATE_ACTOR` 发起；进入游戏由 `ENTER_WORLD` 发起；成功后创建 MainScene 并调用 `enterMap()`。
+6. 移动由 `MessageStorage.lua` 发送 `ACTOR_MOVE`，服务端 Game 注册对应事件并调用 `Game.netMove()`。
+
+注意：当前登录界面中 IP 被写为 `127.0.0.1`；端口来自全局变量 `port`，其来源和 Android 部署配置还需要进一步追踪。不能据此认定手机可以直接连接远程服务器。
+
+### 下一步优先级
+
+1. 先修复 Android 客户端 ODClient 的 detached thread 生命周期。
+2. 修复消息缓冲区 delete[] 和收发短读/长度校验。
+3. 统一消息队列锁和出队 API。
+4. 修复服务端 ODClient 对应问题，但严格区分两端不同源码路径。
+5. 追踪 `port` 配置、服务器监听地址和 Android 网络部署参数。
+6. 最后进行真实登录、选角、进图、移动的端到端验证。
+
+说明：本轮完成客户端/服务端网络源码的分离复核与研究记录更新；没有修改业务代码、没有运行客户端或服务端、没有执行压力测试，也没有构建 APK。
