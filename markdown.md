@@ -676,3 +676,26 @@
 
 - 服务端 ODServer/ODClient、客户端 Socket、登录、角色选择、地图和移动逻辑均未修改。
 - 服务端问题仍需在独立修复批次处理；本轮只利用 CI 真实失败日志推进构建链。
+
+
+## 24. 第十二轮：NDK r10c 选错 GCC 工具链导致 C++11 语法失败（2026-12-15）
+
+### CI run 49443708807 的最终结果
+
+- NDK r10c 安装成功，Android SDK、API 22 build-tools、Java 8 均通过。
+- GLES2 头文件错误已不再出现，原生编译进入 AppDelegate.cpp。
+- 编译命令实际调用 `arm-linux-androideabi-4.6/bin/arm-linux-androideabi-g++`，同时带有 `-std=c++11`。
+- GCC 4.6 不支持项目/固定 Cocos2d-x 3.10 头文件所使用的 C++11 `override` 语法，导致 CCSprite3D.h、CCTerrain.h、CCLuaEngine.h 等大量连锁语法错误。
+- 复核 `Application.mk` 已有 `APP_CPPFLAGS ... -std=c++11`，因此不能把问题简单归因于遗漏 C++11 编译标志；实际问题是 ndk-build 选中了 GCC 4.6 工具链。
+
+### 已实施修正
+
+- 修改 `.github/workflows/android-debug.yml` 的 ndk-build 调用，显式传入 `NDK_TOOLCHAIN_VERSION=4.8`，避免默认选择 GCC 4.6。
+- 提交：`c9ca82c8a19cd70f8f30b0bd008b91dc573663fd`（`fix(android): use GCC 4.8 for C++11 override support`）。
+
+### 验证边界
+
+- 目前仅确认 CI 编译命令使用 GCC 4.6，尚未验证 GCC 4.8 修正后的新构建。
+- 下一轮必须确认新日志实际调用 `arm-linux-androideabi-4.8`，并继续处理其后的首个真实编译错误。
+- 当前没有 APK，未执行 Gradle，也未进行真机验证。
+- 本轮未修改 Cocos2d-x 上游子模块或游戏业务源码。
