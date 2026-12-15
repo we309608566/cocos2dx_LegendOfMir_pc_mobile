@@ -611,3 +611,39 @@
 2. 再执行一次受控 CI，确认是否进入 NDK 编译；这只是构建链验证，不等于游戏功能完成。
 3. 同时开始修复服务端连接队列/断线处理与客户端 ODClient 生命周期；不要在网络层尚未修复时频繁构建 APK。
 4. 每个修复批次更新问题修复手册；只有运行验证通过的做法才进入成功经验手册。
+
+
+## 22. 第十轮：修正 Android CI 的 LuaJIT 头文件检查（2026-12-15）
+
+### 已实施的配置修正
+
+- 文件：`.github/workflows/android-debug.yml`
+- 删除错误断言：`test -f client/cocos2d-x/external/lua/luajit/include/luajit.h`。
+- 保留真实依赖检查：`libluajit.a`。
+- 原因：固定 Cocos2d-x 3.10 模板和 `v3-deps-79` 依赖布局均未包含 `luajit.h`；前轮已通过 workflow 日志、依赖树和固定引擎模板交叉核实。
+- 提交：`a1304a31fec33be635547759c405cead23ca4244`（`ci: remove invalid LuaJIT header assertion`）。
+
+### 当前验证边界
+
+- 本次只修正 workflow 检查条件，尚未观察到新 workflow 的依赖恢复、NDK 编译、Gradle 或 APK 结果。
+- 该变更会因 workflow 文件路径匹配 push 触发 Android debug workflow；必须以实际 Actions 结果确认是否越过原阻塞点。
+- 不能把删除错误断言称为 APK 构建成功，也不能称为 LuaJIT 全链路已验证。
+
+### ODServer 并发与生命周期复核
+
+重新读取 `server/Mir2Server/Mir2ServerProject/CocosCom/Classes/ODServer.cpp`，进一步确认：
+
+1. `listenBackFunc()` 在 `accept()` 返回空时直接 return，未统一设置 `m_isListening=false`。
+2. `m_clientGroups.push_back()` 在锁内，但 `hasClient()`、`popBackClient()`、`clearClientGroups()` 无锁访问同一容器，存在并发读写风险。
+3. `clean()` 关闭监听 socket 后立即删除 `m_clientStorage` 中的客户端对象，没有 join 等待 detached 监听线程退出。
+4. `getFreeClient()` 对 `m_clientStorage` 和 `m_isUsed` 的读写缺少与清理/接管路径一致的同步策略。
+5. `accept()` 先占用 free client，再执行 Accept；失败时没有显式回收该 client 的占用状态，需要检查 ODSocket::Accept 的失败路径及后续连接复用。
+
+修复原则：先明确 ODServer、ODClient、ODSocket 的所有权；再采用可停止并可 join 的监听线程；统一保护连接池与连接队列；对 accept 失败做状态回滚。不得只给单个 vector 操作加锁而忽略 clean 与线程退出顺序。
+
+### 本轮状态
+
+- CI 错误断言：已修改并提交，等待 Actions 验证。
+- 服务端连接池/线程问题：进一步确认，尚未修改。
+- 客户端网络、业务登录和地图移动：尚未修改/联调。
+- 本轮没有手动启动额外构建；由 workflow 文件变更触发的 GitHub Actions 结果需要后续核查。
