@@ -647,3 +647,32 @@
 - 服务端连接池/线程问题：进一步确认，尚未修改。
 - 客户端网络、业务登录和地图移动：尚未修改/联调。
 - 本轮没有手动启动额外构建；由 workflow 文件变更触发的 GitHub Actions 结果需要后续核查。
+
+
+## 23. 第十一轮：NDK 编译失败原因与 sparse-checkout 修正（2026-12-15）
+
+### CI run 49442961858 的最终结果
+
+- 该运行已结束，结论 failure。LuaJIT 错误断言删除后，第三方依赖恢复、Android SDK、Android 5.1 build components、NDK r10c 安装、Java 8 配置及版本读取均通过。
+- 首次原生 NDK 编译失败：`client/cocos2d-x/cocos/ui/Android.mk` 执行 `$(call import-module,extensions)` 时，NDK 找不到 tag `extensions`。
+- 失败日志明确显示 NDK_MODULE_PATH 包含 Cocos 引擎根目录，但该目录通过 sparse-checkout 只取了 `cocos external tools/simulator/libsimulator`，没有取 `extensions`，因此 import module 目标目录实际未检出。
+- 进一步核对固定 Cocos2d-x 3.10 提交：`cocos/ui/Android.mk` 确实声明 `LOCAL_STATIC_LIBRARIES := cocos_extension_static`；`extensions/Android.mk` 定义模块 `cocos_extension_static`；仓库中真实存在 `extensions/Android.mk`。
+
+### 已实施修正
+
+- 文件：`.github/workflows/android-debug.yml`
+- 将 sparse checkout 从 `cocos external tools/simulator/libsimulator` 扩展为 `cocos external extensions tools/simulator/libsimulator`。
+- 目的：将引擎 UI 模块 import 所需的 extensions 源码纳入工作区；不更改上游引擎、不伪造模块、不修改第三方仓库。
+- 提交：`28d129e8228467053cd654a1b6798f0c8ee5a716`（`ci: include Cocos2d-x extensions in sparse checkout`）。
+
+### 当前验证边界
+
+- 本次 sparse-checkout 修正已经提交，等待新 Actions run 验证。
+- 预期先通过 `extensions` 模块导入；后续仍可能暴露其它 sparse checkout 缺失、NDK 兼容或 C++ 编译错误，必须逐项按日志处理。
+- 本轮 run 49442961858 未进入 Gradle/APK；未生成 APK。
+- 不得把修正配置和预期结果写成已验证成功。
+
+### 本轮未触碰的业务代码
+
+- 服务端 ODServer/ODClient、客户端 Socket、登录、角色选择、地图和移动逻辑均未修改。
+- 服务端问题仍需在独立修复批次处理；本轮只利用 CI 真实失败日志推进构建链。
