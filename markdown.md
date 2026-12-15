@@ -699,3 +699,12 @@
 - 下一轮必须确认新日志实际调用 `arm-linux-androideabi-4.8`，并继续处理其后的首个真实编译错误。
 - 当前没有 APK，未执行 Gradle，也未进行真机验证。
 - 本轮未修改 Cocos2d-x 上游子模块或游戏业务源码。
+
+
+## 25. 第十三轮：NDK GCC 版本选择修正（2026-12-15）
+
+- run 49443708807 已完成且失败；NDK r10c、Java 8 和版本读取通过，原生编译启动。
+- 编译命令实际使用 toolchains/arm-linux-androideabi-4.6，尽管已传入 -std=c++11，仍因引擎头文件中的 override 关键字报错。
+- 进一步定位为默认编译器版本过旧，而不是 C++11 编译开关缺失。
+- 已在 Application.mk 增加 APP_TOOLCHAIN_VERSION := 4.8，选择 NDK r10c 自带 GCC 4.8。代码提交：731468af14c36d01b73eae14804ad0cab6c8fe73。
+- 本次配置修改尚未由后续 CI 验证；必须确认下一次日志确实使用 4.8 编译器。无 APK、无真机验证。
