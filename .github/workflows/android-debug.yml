@@ -101,6 +101,7 @@ jobs:
             NDK_LIBS_OUT="$PWD/../libs" \
             NDK_OUT="$RUNNER_TEMP/mir2-ndk-obj" \
             APP_ABI=armeabi-v7a \
+            NDK_TOOLCHAIN_VERSION=4.8 \
             V=1
 
       - name: Build debug APK
