@@ -376,3 +376,64 @@
 5. 再进行登录、选角、进图、移动的端到端验证。
 
 说明：本轮只做源码审计，没有修改业务代码、没有运行服务端、没有进行攻击验证，也没有构建 APK。
+
+
+## 18. 第六轮审计：连接生命周期与认证边界复核
+
+### P-020：客户端离线清理后仍继续读取该连接的消息
+
+文件：`server/Mir2Server/MirServerAPP/MirServer/code/Server.lua`
+
+源码路径：
+- `Server:update()` 遍历 `self.clientGroups`。
+- 检测到 `v:getOffLine()` 为 true 后，调用 `self.closeFunc(v)`、从 `clientGroups` 移除该连接，并调用 `v:clean()`。
+- 该分支结束后没有 `else` 或 `return`，仍然执行 `self:readMsg(v)`。
+
+风险：`readMsg()` 可能在 client 已 clean 后调用 `hasNewMessage()/getNewMessage()`。实际是否崩溃取决于 `ODClient::clean()` 是否清空/关闭相关资源及这些方法的防护，必须继续核对；但清理后继续处理连接属于明确的生命周期顺序错误。
+
+修复要求：离线分支完成回调和清理后立即跳过本轮消息读取；将连接从容器移除与迭代策略一起设计，避免遍历期间删除元素造成遗漏。
+
+状态：控制流已确认，尚未做运行复现。
+
+### P-021：未认证连接断开时 closeClient 直接索引空账号
+
+文件：`server/Mir2Server/MirServerAPP/MirServer/code/GCCenter/GCCenter.lua`、`GCCenter/Login.lua`。
+
+复核证据：
+- `Login.accounts = {}` 初始为空。
+- 账号状态只在 `Login.getActors(aid)` 中创建；该函数由成功通过账号检查的登录路径调用。
+- `GCCenter.closeClient(client)` 直接读取 `Login.accounts[aid].currActor`，没有检查 `Login.accounts[aid]`。
+- GCCenter 将该函数注册为 `SERVER_EVENT_CLIENT_CLOSE` 回调。
+
+因此，在完成认证、创建账号状态前发生的被动断线，关闭回调可能因 nil 索引而异常。主动登录失败时调用的 `server:closeClient(id)` 是另一条路径；当前 Server.closeClient 只清理 clientGroups，并不直接调用 closeFunc，不能将两者混为一谈。
+
+修复要求：先判空账号状态；关闭流程区分未认证、已认证未选角、已进入世界；清理逻辑必须幂等。
+
+状态：静态控制流已确认，尚未做断线运行复现。
+
+### P-022：角色事件分发器未检查账号认证状态
+
+文件：`server/Mir2Server/MirServerAPP/MirServer/code/GCCenter/GCCenter.lua`。
+
+源码证据：
+- `GCCenter.registActorEventFunc(name, func)` 注册每类角色事件的包装函数。
+- 包装函数第一步直接执行 `Login.accounts[id].currActor`。
+- 未检查 `Login.accounts[id]` 是否存在，也未验证 `isLogin`。
+- 角色事件包括 `ACTOR_MOVE`、`ACTOR_ATTACK`、物品、装备、NPC 等。
+- 服务端通用 `Server:onDataFunc()` 只按消息 id 查找回调并调用，没有在通用分发层统一要求连接先认证。
+
+风险：未认证连接若发送任一已注册角色事件，可能触发 nil 索引；若账号状态存在但认证/角色阶段不完整，也缺少显式阶段校验。该问题与 loadstring 网络解析风险叠加，扩大了不可信输入的攻击面。
+
+修复要求：在连接对象上维护明确认证状态和绑定账号/角色；通用分发层先做认证白名单；角色事件包装器再次检查账号、currActor、actor、存活状态；禁止客户端自行指定可信身份。
+
+状态：源码已定位，未修改；未进行未认证消息攻击测试。
+
+### 生命周期修复顺序
+
+1. Server:update 离线分支清理后立即跳过 readMsg。
+2. GCCenter.closeClient 对未认证账号安全、幂等。
+3. 所有角色事件统一认证门禁，未认证消息拒绝并计数。
+4. 为连接状态建立状态机：CONNECTED → AUTHENTICATED → CHARACTER_SELECTED → IN_WORLD → CLOSING/CLOSED。
+5. 覆盖登录前断线、登录成功后断线、选角前断线、进图后断线，以及未认证发送移动/攻击/物品事件的回归测试。
+
+说明：本轮只完成静态源码复核与研究记录更新，没有修改业务源码、没有运行服务端、没有做网络攻击测试或 APK 构建。
