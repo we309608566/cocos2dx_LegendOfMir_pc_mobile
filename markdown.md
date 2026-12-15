@@ -578,3 +578,36 @@
 6. 端到端验证：连接、登录、创建角色、选角、进入地图、移动。
 
 说明：本轮完成第八轮静态审计和研究文档更新；没有修改业务源码、没有运行客户端/服务端、没有做网络模拟或真机连接测试，也没有构建 APK。
+
+
+## 21. 第九轮补充审计：Android CI 的 LuaJIT 头文件检查条件错误（2026-12-15）
+
+### P-008 补充核实：工作流把不存在于 pinned 依赖包中的 luajit.h 当作构建前置条件
+
+本轮检查 GitHub Actions 运行记录、失败 job 日志、工作流 YAML、Cocos2d-x 3.10 固定提交和第三方依赖 tag，得到以下证据：
+
+- 最近一次 Android debug workflow run：49287943374，运行时间 2026-12-14，提交 SHA 为 620bdc4282b90487544191bb3d6202c6e3d0327f。
+- job 在“Restore pinned Cocos2d-x 3.10 third-party dependencies”步骤失败；检查 `libluajit.a` 成功，随后检查 `client/cocos2d-x/external/lua/luajit/include/luajit.h` 失败。Java、Android SDK、NDK、Gradle、APK 步骤均被跳过。
+- 工作流使用 Cocos2d-x 固定提交 `67f4be538b96f9506c30e56e7e5266c0b34e9d26`，第三方依赖 tag 为 `v3-deps-79`。
+- 对依赖 tag 的 Git tree/目录核查显示，`lua/luajit/include` 只有 `lua.h`、`lauxlib.h`、`luaconf.h`、`lualib.h`，没有 `luajit.h`；Android armeabi-v7a 的 `libluajit.a` 确实存在。
+- 对固定 Cocos2d-x 3.10 提交的 `templates/cocos2dx_files.json` 核对，LuaJIT include 文件列表也没有 `luajit.h`；固定引擎的 `CCLuaEngine.h` 仅包含 `lua.h`。
+- 因此当前 workflow 的 `test -f .../luajit.h` 是不匹配该固定版本依赖布局的额外检查，当前 CI 失败首先是检查条件错误，不能据此认定 LuaJIT 库或头文件缺失导致真实编译失败。
+- 仍需进一步检查项目自身和所有实际编译源文件是否显式 include `luajit.h`；但当前固定引擎模板与依赖包证据不支持把它作为必需头文件。
+
+修复方向：移除或改写错误的 `luajit.h` 存在性断言；保留对 `libluajit.a` 及真正被 include 的 Lua 公共头文件的检查。之后再运行 workflow，观察是否进入 NDK 编译阶段。不得伪造空头文件绕过检查。
+
+状态：CI 失败直接原因已通过日志和固定依赖目录核实；workflow 尚未修改；尚未进入 NDK/Gradle 编译，不能声称 APK 构建通过。
+
+### 本轮 CI 状态补充
+
+- 当前 master 最新提交仍为 `158343980e291ba1ab4ab1e6f56bc6c483e79d1d`。
+- 最新提交为文档类提交，且 workflow 的 push paths 仅监听 `.github/workflows/android-debug.yml`、`client/runtime-src/**`、`client/src/**`、`client/config.json`、`.gitmodules`；仅更新 markdown/docs 不会触发 APK workflow。
+- GitHub Actions 最新列出的 Android workflow 运行仍是旧提交 `620bdc4...` 的失败运行；没有针对当前最新 master SHA 的 APK workflow 结果。
+- 本轮未修改业务源码、未修改 workflow、未运行本地构建、未生成 APK、未做真机验证。
+
+### 下一步优先级调整
+
+1. 先修正 Android workflow 中不符合 pinned Cocos2d-x 3.10 依赖布局的 `luajit.h` 检查。
+2. 再执行一次受控 CI，确认是否进入 NDK 编译；这只是构建链验证，不等于游戏功能完成。
+3. 同时开始修复服务端连接队列/断线处理与客户端 ODClient 生命周期；不要在网络层尚未修复时频繁构建 APK。
+4. 每个修复批次更新问题修复手册；只有运行验证通过的做法才进入成功经验手册。
