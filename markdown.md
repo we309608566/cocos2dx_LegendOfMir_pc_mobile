@@ -1,16 +1,16 @@
 # MIR2 客户端研究记录（阶段审计）
 
-> 更新时间：2026-12-15  
+> 更新时间：2026-12-15（第二轮审计）  
 > 仓库：`we309608566/cocos2dx_LegendOfMir_pc_mobile`  
 > 分支：`master`  
 > 本记录只记录已从当前仓库源码或 GitHub Actions 日志核实的内容；“发现问题”不代表已经修复。
 
 ## 1. 当前仓库状态
 
-- 当前核查到的 master 提交：`620bdc4282b90487544191bb3d6202c6e3d0327f`。
-- Android Actions run：`49287943374`，状态 `completed / failure`。
-- 本轮没有提交客户端代码，也没有生成或验证 APK。
-- 仓库树中尚未发现《问题修复手册》《成功经验手册》或既有 `markdown.md`；本文件用于先保存研究审计记录。
+- 本轮审计开始时最新提交为 `3da32e9cabd4a03a3a05a2cf087773f04a5f8b7`（手册提交；实际 SHA 以 GitHub 为准）。
+- 已存在 `docs/问题修复手册.md`、`docs/成功经验手册.md` 和本研究记录。
+- 本轮只做源码核查和研究记录更新，没有修改客户端/服务端业务代码，没有生成或验证 APK。
+- 最近已知 Android Actions run `49287943374` 对应旧提交 `620bdc4`，失败发生在 LuaJIT 依赖检查阶段；本轮未发现新代码构建结果。
 
 ## 2. 启动入口与登录
 
@@ -92,3 +92,73 @@
 - **待实机验证**：代码/构建通过，但尚无真实设备运行证据。
 
 本记录中列为“已确认”的问题均尚未因此自动变成“已修改”或“已验证”。
+
+
+## 8. 第二轮审计补充：客户端网络与异步加载器细节
+
+### ODClient 收包实现（已读取完整函数）
+
+文件：`client/runtime-src/Classes/ODClient.cpp`
+
+- `listenBackFunc()` 对 4 字节消息头仅调用一次 `Recv()`，没有循环补齐剩余字节。
+- 解析出 `msgLen` 后未检查负数、零值或最大长度。
+- 消息体仅调用一次 `Recv(msgBuf, msgLen, 0)`，没有核对实际接收长度；短读时仍继续入队。
+- 分配使用 `new char[msgLen]`，释放使用 `delete msgBuf`，应检查并修正为数组释放语义，或改用 RAII 容器。
+- 接收线程使用 detached thread；`clean()` 会关闭 socket 并重置成员，但未展示线程 join/退出同步，析构与断线清理需要进一步审计。
+- `getNewMessage()` 返回 vector 内部 string 的 `c_str()`，`popMessage()` 会 erase 首元素；调用方必须保证取指针到消费完成期间不会发生使其失效的容器修改，并核对跨线程锁保护。
+
+结论：目前不能把客户端 TCP 消息链路认定为可靠。需要先确定消息帧格式、字节序、最大帧长和线程模型，再实现完整收包与消息所有权。
+
+## 9. 第二轮审计补充：AsyncLoader 接口与线程生命周期
+
+文件：`client/runtime-src/Classes/server/AsyncLoader.cpp`
+
+- `launchLoad(const char* callback)` 必须接收回调事件名称。
+- Lua 异步加载模块当前仍被块注释包围；其中调用形式为 `thread:launchLoad()`，与 C++ 函数签名不一致。
+- Android.mk 的当前源文件列表没有 `Classes/server/AsyncLoader.cpp`。
+- `register_all_cocos2dx_extratools()` 没有注册 AsyncLoader 类。
+- `loadingCallBack()` 在贴图回调完成后启动 detached plist 线程；该线程直接访问 TextureCache、SpriteFrameCache、EventDispatcher。
+- `m_isLoading` 在 plist 线程完成前就可能被置为 false，`release()` 因而可能提前清空线程正在读取的资源列表。
+- `release()` 在加载中直接 return；析构函数为空，没有 join/cancel 生命周期保护。
+- 图片回调计数、plist 计数、加载标记跨线程读写，当前同步策略不完整；空纹理也没有足够的失败路径处理。
+
+结论：此实现不适合直接“解开 Lua 注释 + 加入 Android.mk”。应重构为明确任务状态机，并确保 Cocos 对象相关操作在主线程执行。
+
+## 10. 服务端范围重新核对
+
+仓库已有服务端方案文档，且服务端结构不同于经典 VC6 M2 多进程工程：
+
+- `server/Mir2Server/MirServerAPP/MirServer/code/`：Lua 服务端业务。
+- `server/Mir2Server/MirServerAPP/MirServer/res/`：游戏配置和资源。
+- `server/Mir2Server/MirServerAPP/MirServer/SQLite/`：SQLite 数据目录（需进一步核实实际数据库文件是否齐全）。
+- `server/Mir2Server/Mir2ServerProject/CocosCom/`：Cocos 3.13 原生模块，含网络、SQLite、Lua VM/绑定等基础能力。
+- `server/Mir2Server/Mir2ServerProject/Mir2Server/`：Windows Forms 管理 UI。
+
+已有文档：
+- `server/ANDROID_PORT_PLAN.md`：Android 服务端完整业务移植方案。
+- `server/ANDROID_SERVER_PORT_PLAN.md`：Android 本机服务端与 PC 管理 UI 保留方案。
+- `server/UI_PORT_INVENTORY.md`：PC 服务端管理 UI 清点。
+
+本轮只读取这些方案文档和服务端目录说明，尚未逐文件完成 Server.lua、ODServer、DBServer、SQLite schema 与客户端协议对应关系的源码审计。不能声称服务端已能在 Android 启动。
+
+## 11. 更新后的实际状态与优先顺序
+
+### 已完成（文档层面）
+- 建立问题修复手册、成功经验手册和阶段研究审计记录。
+- 第二轮进一步读取 ODClient 完整收包逻辑、AsyncLoader 实现、Android.mk 与 Lua 绑定注册入口。
+- 找到服务端现有移植方案与 UI 清点文档，明确 PC 管理 UI 保留也是目标约束。
+
+### 尚未完成（代码/运行层面）
+- 登录入口和消息窗口修复。
+- AsyncLoader 安全重构及 Lua/C++ 接口接通。
+- LuaJIT 依赖检查核实与 Android 原生构建。
+- 地图范围查询、寻路和触摸移动修复。
+- TCP 收包和消息内存/线程生命周期修复。
+- 服务端 Lua 入口、ODServer、数据库、协议及 PC 管理 UI 的逐项审计。
+- Android 服务端集成、PC 工程构建回归、APK 构建和真机验证。
+
+### 当前优先建议
+1. 先修复客户端网络帧接收和消息生命周期设计，同时对照服务端实际协议，避免客户端先改出不兼容协议。
+2. 再重构 AsyncLoader 的主/后台线程职责、取消/完成状态和 Lua 绑定。
+3. 并行深入审计服务端 Server.lua、ODServer、DBServer 与 SQLite 数据库，确定本机服务端最小闭环。
+4. 登录、资源、地图、移动、服务端协议闭环完成后，再做一次正式构建；不以频繁构建代替代码审计。
