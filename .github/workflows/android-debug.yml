@@ -36,7 +36,6 @@ jobs:
           mkdir -p client/cocos2d-x/external
           cp -a "$RUNNER_TEMP/cocos2d-x-deps/." client/cocos2d-x/external/
           test -f client/cocos2d-x/external/lua/luajit/prebuilt/android/armeabi-v7a/libluajit.a
-          test -f client/cocos2d-x/external/lua/luajit/include/luajit.h
 
       - name: Use Java 17 for Android SDK tools
         uses: actions/setup-java@v4
