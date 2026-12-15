@@ -1,6 +1,6 @@
 # MIR2 客户端研究记录（阶段审计）
 
-> 更新时间：2026-12-15（第二轮审计）  
+> 更新时间：2026-12-15（第三轮审计）  
 > 仓库：`we309608566/cocos2dx_LegendOfMir_pc_mobile`  
 > 分支：`master`  
 > 本记录只记录已从当前仓库源码或 GitHub Actions 日志核实的内容；“发现问题”不代表已经修复。
@@ -162,3 +162,85 @@
 2. 再重构 AsyncLoader 的主/后台线程职责、取消/完成状态和 Lua 绑定。
 3. 并行深入审计服务端 Server.lua、ODServer、DBServer 与 SQLite 数据库，确定本机服务端最小闭环。
 4. 登录、资源、地图、移动、服务端协议闭环完成后，再做一次正式构建；不以频繁构建代替代码审计。
+
+
+## 12. 第三轮审计：服务端连接队列和消息分发发现明确逻辑缺陷
+
+### S-001 / P-009：Server:start() 会额外弹出并丢弃一个连接
+
+文件：`server/Mir2Server/MirServerAPP/MirServer/code/Server.lua`
+
+- `Server:start()` 调用 `self.server:listen(true)` 后，紧接着无条件调用 `self.server:popBackClient()`。
+- 正常情况下监听线程可能已经把新连接放入队列；此处弹出的 client 没有加入 `clientGroups`，也没有启动 `client:listen()`，连接对象会被丢弃。
+- 该语句应被重点核对并移除或改为正确的连接队列处理，不能在启动函数里消费连接队列。
+
+状态：源码已定位，未修改。
+
+### S-002 / P-010：Server:readMsg() 没有消费消息，可能无限循环
+
+文件：`server/Mir2Server/MirServerAPP/MirServer/code/Server.lua`
+
+- `Server:readMsg(client)` 在 `while client:hasNewMessage() do` 循环中调用 `getNewMessage()` 并分发。
+- 当前函数体没有调用 `client:popMessage()`。
+- 服务端 C++ `ODClient::getNewMessage()` 返回当前 vector 首元素指针，但没有推进索引；`popMessage()` 才会删除首元素。
+- 因此当队列非空时，Lua 层成功处理消息后仍会看到同一条消息，while 条件持续为真，存在重复处理/无限循环风险。
+- 若 `onDataFunc` 返回 false，当前实现还递归调用 `readMsg(client)`，进一步放大栈增长风险。
+
+修复要求：明确消息所有权和消费语义；每条消息只解析、分发、消费一次；非法消息也必须有确定的丢弃/错误策略；避免递归读取队列。
+
+状态：源码已定位，未修改。
+
+### S-003 / P-011：ODServer 监听线程和清理生命周期不安全
+
+文件：`server/Mir2Server/Mir2ServerProject/CocosCom/Classes/ODServer.cpp`
+
+- `listen(true)` 创建 detached 监听线程。
+- `clean()` 关闭监听 socket、设置 `m_isListening=false`，随后立即 delete client storage 并清空队列。
+- 没有 join 监听线程，也没有等待 accept/队列访问退出；线程可能仍在访问对象成员。
+- `listenBackFunc()` 在 accept 返回空指针时直接 return，没有统一重置监听状态。
+- `popBackClient()` 读取/弹出 vector 时没有加锁，而监听线程写入时使用 mutex；存在并发访问风险。
+- `m_isListening` 跨线程读写也需要原子或锁保护。
+
+修复要求：改为可停止、可 join 的线程；关闭 socket 唤醒 accept；统一状态同步；队列的 push/pop/clear 均受同一把锁保护；先停止并 join，再释放 client 对象。
+
+状态：源码已定位，未修改。
+
+## 13. 第三轮审计：数据库风险与部署文件核查
+
+### P-012：Lua DBServer 动态拼接 SQL
+
+文件：`server/Mir2Server/MirServerAPP/MirServer/code/DB/DBServer.lua`
+
+- `select/update/insert` 通过字符串拼接生成 SQL。
+- `tableToSqlFormatEx()` 将字符串直接放入单引号，没有完整转义规则。
+- `tablename`、字段名、条件和值均来自 Lua 参数，需确认调用端是否完全可信。
+- 这存在 SQL 注入、引号破坏语句和数据格式错误风险。
+- 缓存 SQL 通过分号拼接批量执行；失败时缓存被清空，可能丢失未成功执行的语句。
+
+修复要求：使用 SQLite prepared statements 和参数绑定；表名/列名使用 schema 白名单；事务失败 rollback；明确缓存批次失败后的重试/保留策略。
+
+状态：源码已定位，未修改。
+
+### P-013：SQLiter 事务和错误处理不完整
+
+文件：`server/Mir2Server/Mir2ServerProject/CocosCom/Classes/SQLiter.cpp`
+
+- `exec()` 开始事务后执行 SQL，无论执行成功与否都尝试 COMMIT，没有失败 rollback。
+- `getTable()` 没有在失败路径上完整处理 sqlite3_get_table 返回值和结果内存。
+- `insert()` 对 SQL 字符串做简单拆分生成参数，逗号/引号/嵌套表达式可能破坏解析；prepare/bind 的返回值也没有完整检查。
+- `initSql()` 在打开失败路径记录错误后没有明确关闭可能已创建的 sqlite handle。
+- `close()` 关闭连接但没有看到将成员指针置空或完整析构/重复关闭保护。
+
+修复要求：统一 RAII 管理 sqlite3/sqlite3_stmt；所有 sqlite API 检查返回码；事务失败 rollback；插入接口改为结构化参数，不解析拼接后的 SQL 字符串。
+
+状态：源码已定位，未修改。
+
+### 数据库文件核查边界
+
+递归仓库树只显示 `server/Mir2Server/MirServerAPP/MirServer/SQLite/Mir2` 和 `CocosCom/SQLite/Mir2` 目录项，没有看到目录内受 Git 跟踪的数据库文件。需要进一步核对是否通过安装包/外部资源/首次启动脚本提供数据库；目前不能认定 SQLite 初始库已随仓库完整提供。
+
+## 14. 服务端阶段结论
+
+本轮已经从“架构目录清点”进入服务端核心源码审计，确认至少存在连接队列误弹出、消息不消费、监听线程停止不同步和 SQL 构造风险。以上均为静态源码结论，不是运行复现结果。
+
+下一步应优先修复消息消费语义与连接队列，再修复 ODServer 可停止线程和网络收发；数据库接口随后改为参数化 SQL。任何修复都要同时回归 PC 管理端和未来 Android 本机服务端。
